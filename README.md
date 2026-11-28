@@ -46,6 +46,10 @@ The Worker only accepts uploads from the site's origin, only 1200x630 PNGs under
 Delta relations present in `reports/cointegration/manifest.csv`, and at most 10 per minute per IP. Preview text is
 fixed per section or comes from the manifest, never from the uploader.
 
+Reports get the same kind of link without an upload: the reader's **Share** button gives
+`https://vf-share.volatilityfarm.workers.dev/r/<slug>`, which previews the report's own card (`assets/og/<slug>.png`,
+title and headline from `reports/manifest.json`) and opens the report in the site's reader.
+
 ```sh
 cd share-worker
 npx wrangler login     # once per machine

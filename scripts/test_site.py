@@ -728,6 +728,23 @@ def test_delta_share(page, base_url):
             ok(f"{kind} Share uploads a 1200x630 PNG ({len(body) // 1024} KB) and shows the link")
         else:
             passed = fail(f"{kind} Share: link={link!r}, dims={dims}, url={seen.get('url')!r}")
+
+    # Report reader: Share shows a /r/<slug> link straight away (no upload).
+    import json as _json
+    with urllib.request.urlopen(f"{base_url}/reports/manifest.json", timeout=10) as resp:
+        slug = _json.loads(resp.read().decode("utf-8"))["reports"][0]["slug"]
+    try:
+        page.goto(f"{base_url}/index.html?share=report#reports/{slug}.htm", wait_until="load", timeout=20000)
+        page.wait_for_selector("#reading-share", state="visible", timeout=10000)
+        page.click("#reading-share")
+        page.wait_for_selector("#reading-share-note-url", timeout=5000)
+        link = page.input_value("#reading-share-note-url")
+    except Exception as err:
+        return fail(f"report Share flow did not complete: {err}")
+    if link.endswith(f"/r/{slug}"):
+        ok(f"report Share shows {link}")
+    else:
+        passed = fail(f"report Share showed {link!r}, expected .../r/{slug}")
     return passed
 
 

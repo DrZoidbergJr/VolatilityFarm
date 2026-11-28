@@ -1,10 +1,11 @@
-// Volatility Farm share links for Delta plots.
+// Volatility Farm share links: chart snapshots (Delta, Regimes, Drivers) and report links.
 //
 // POST /api/share?kind=delta&ticker=<T>&stem=<FILE-STEM>   body: 1200x630 PNG rendered by the site
 // POST /api/share?kind=regimes|drivers[&asof=<YYYY-MM-DD HH:MM>]
 //   -> { url } pointing at a new /s/<id> snapshot page.
 // GET  /s/<id>       HTML with Open Graph / Twitter tags for link previews; people are sent on to the live chart.
 // GET  /s/<id>.png   the stored snapshot image.
+// GET  /r/<slug>     report link: the report's own preview card (assets/og/<slug>.png); people land in the site's reader.
 
 const IMG_W = 1200;
 const IMG_H = 630;
@@ -12,6 +13,8 @@ const MAX_BYTES = 800 * 1024;
 const ID_RE = /^[A-Za-z0-9]{10}$/;
 const TICKER_RE = /^[A-Za-z0-9.\-]{1,12}$/;
 const STEM_RE = /^[A-Za-z0-9._\-]{1,120}$/;
+const SLUG_RE = /^[a-z0-9][a-z0-9\-]{2,119}$/;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ASOF_RE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}( [0-9]{2}:[0-9]{2})?$/;
 const RELATION_NAMES = { ln: 'relative', level: 'absolute' };
 
@@ -39,6 +42,8 @@ export default {
       if (m && request.method === 'GET') return await handleImage(env, m[1]);
       m = /^\/s\/([A-Za-z0-9]+)$/.exec(path);
       if (m && request.method === 'GET') return await handlePage(env, url, m[1]);
+      m = /^\/r\/([a-z0-9\-]+?)(?:\.htm)?$/.exec(path);
+      if (m && request.method === 'GET') return await handleReport(env, url, m[1]);
       if (path === '/' || path === '') return Response.redirect(env.SITE + '/#delta', 302);
       return text('Not found', 404);
     } catch (err) {
@@ -197,7 +202,11 @@ async function handlePage(env, url, id) {
     desc = bits.join(', ') + '. Snapshot from ' + m.created + '; open for the live spread, forecast and exposures.';
   }
   const page = url.origin + '/s/' + id;
-  const img = page + '.png';
+  return previewPage({ page, img: page + '.png', title, desc, target, linkText: 'Open the live chart on Volatility Farm' });
+}
+
+// Minimal page whose tags drive link previews; browsers are sent straight on to target.
+function previewPage({ page, img, title, desc, target, linkText }) {
   const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -221,8 +230,31 @@ async function handlePage(env, url, id) {
 <style>body{margin:0;font-family:system-ui,sans-serif;background:#fff;color:#2B1240;display:flex;flex-direction:column;align-items:center;gap:16px;padding:24px}img{max-width:100%;height:auto;border:1px solid #EAE2F6}a{color:#6D28D9}</style>
 </head><body>
 <img src="${esc(img)}" width="${IMG_W}" height="${IMG_H}" alt="${esc(title)}">
-<p><a href="${esc(target)}">Open the live chart on Volatility Farm</a></p>
+<p><a href="${esc(target)}">${esc(linkText)}</a></p>
 <script>location.replace(${JSON.stringify(target)});</script>
 </body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+}
+
+function fmtDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + ' ' + m[1] : (iso || '');
+}
+
+async function handleReport(env, url, slug) {
+  if (!SLUG_RE.test(slug)) return text('Not found', 404);
+  const res = await fetch(env.SITE + '/reports/manifest.json', { cf: { cacheTtl: 300, cacheEverything: true } });
+  if (!res.ok) return text('Not found', 404);
+  const report = ((await res.json()).reports || []).filter((r) => r.slug === slug)[0];
+  if (!report) return text('Not found', 404);
+  const title = report.ticker + ' — ' + report.company + ' | Short-term view ' + fmtDate(report.date);
+  const desc = report.headline || report.dek || 'Short-term research after earnings.';
+  const href = report.href || ('reports/' + slug + '.htm');
+  return previewPage({
+    page: url.origin + '/r/' + slug,
+    img: env.SITE + '/assets/og/' + slug + '.png',
+    title, desc,
+    target: env.SITE + '/#' + href,
+    linkText: 'Read the report on Volatility Farm'
+  });
 }

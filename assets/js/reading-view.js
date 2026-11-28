@@ -5,9 +5,14 @@
   var readingView = document.getElementById('reading-view');
   var browsingView = document.getElementById('browsing-view');
   var closeBtn = document.getElementById('close-reading-btn');
+  var shareBtn = document.getElementById('reading-share');
+  var shareNote = document.getElementById('reading-share-note');
+  var current = { href: '', title: '' };
 
   function openReport(href, title) {
     if (!href || href === '#') return;
+    current = { href: href, title: title };
+    if (window.vfShare) vfShare.resetNote(shareNote);
     iframe.src = href;
     iframe.title = title;
     titleEl.textContent = title;
@@ -21,6 +26,7 @@
   }
 
   function closeReport() {
+    if (window.vfShare) vfShare.resetNote(shareNote);
     readingView.style.display = 'none';
     browsingView.style.display = 'flex';
     if (window.history && window.history.pushState) {
@@ -37,6 +43,16 @@
   });
 
   if (closeBtn) closeBtn.addEventListener('click', closeReport);
+
+  // Report share links (/r/<slug> on the share service) preview the report's own card and open in this reader.
+  if (shareBtn) shareBtn.addEventListener('click', function () {
+    var m = /(?:^|\/)reports\/([a-z0-9\-]+)\.htm$/.exec(current.href);
+    if (!m || !window.vfShare) return;
+    var slug = m[1];
+    vfShare.showLink(shareNote, vfShare.API + '/r/' + slug, current.title + ' — Volatility Farm',
+      'volatility-farm-' + slug + '.png', '/assets/og/' + slug + '.png',
+      "Share link ready — previews show this report's card and open it here on Volatility Farm.");
+  });
 
   var earlierBtn = document.getElementById('earlier-reports-btn');
   if (earlierBtn) {

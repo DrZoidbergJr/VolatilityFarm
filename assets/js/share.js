@@ -85,15 +85,15 @@
   }
 
   // The link panel's buttons are fresh clicks, so clipboard and the share sheet are allowed there.
-  function showLink(note, link, title, imgName, imgURL) {
+  function showLink(note, link, title, imgName, imgURL, message) {
     var id = note.id;
     note.innerHTML =
       '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">' +
       '<input id="' + id + '-url" readonly value="' + esc(link) + '" style="font-family:' + MONO + ';font-size:12px;color:' + INK + ';border:1px solid #DCCEF4;border-radius:3px;padding:7px 10px;flex:1 1 260px;min-width:0;background:#fff">' +
       '<button type="button" id="' + id + '-copy" style="' + NOTE_BTN + '">Copy link</button>' +
       (navigator.share ? '<button type="button" id="' + id + '-native" style="' + NOTE_BTN + '">Share…</button>' : '') +
-      '<a href="' + esc(imgURL) + '" download="' + esc(imgName) + '" style="' + NOTE_BTN + '">Image</a>' +
-      '</div><div id="' + id + '-msg" style="margin-top:6px">Link created — anyone you share it with sees this snapshot in the preview.</div>';
+      (imgURL ? '<a href="' + esc(imgURL) + '" download="' + esc(imgName) + '" style="' + NOTE_BTN + '">Image</a>' : '') +
+      '</div><div id="' + id + '-msg" style="margin-top:6px">' + esc(message || 'Link created — anyone you share it with sees this snapshot in the preview.') + '</div>';
     note.style.display = 'block';
     var input = document.getElementById(id + '-url');
     var msg = document.getElementById(id + '-msg');
@@ -133,6 +133,6 @@
 
   window.vfShare = {
     W: W, H: H, newCanvas: newCanvas, footer: footer, panel: panel, drawChart: drawChart,
-    enable: enable, resetNote: resetNote, start: start
+    enable: enable, resetNote: resetNote, start: start, showLink: showLink, API: API
   };
 })();
