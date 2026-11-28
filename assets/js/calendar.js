@@ -175,6 +175,59 @@
       });
   }
 
+  // Earnings-season progress: share of S&P 500 market cap that has reported this season, from
+  // reports/quarter_progress.csv (scripts/update_quarter_progress.py, refreshed daily). Falls back to the
+  // share of the calendar quarter elapsed when the file is missing or unusable.
+  function splitQuoted(line) {
+    var out = []; var cur = ''; var q = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line.charAt(i);
+      if (ch === '"') { if (q && line.charAt(i + 1) === '"') { cur += '"'; i++; } else { q = !q; } }
+      else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+      else { cur += ch; }
+    }
+    out.push(cur);
+    return out;
+  }
+
+  function renderSeasonProgress(text) {
+    var fill = document.getElementById('quarter-progress-fill');
+    var label = document.getElementById('quarter-progress-label');
+    var lines = text.replace(/\r\n/g, '\n').split('\n').filter(function (l) { return l.length > 0; });
+    if (!fill || !label || lines.length < 2) return false;
+    var header = splitQuoted(lines[0]);
+    var col = function (name) { return header.indexOf(name); };
+    var iCap = col('market_cap'); var iStatus = col('status'); var iSeason = col('season'); var iAsOf = col('as_of');
+    if (iCap < 0 || iStatus < 0) return false;
+    var total = 0; var done = 0; var reported = 0; var count = 0; var season = ''; var asOf = '';
+    for (var i = 1; i < lines.length; i++) {
+      var c = splitQuoted(lines[i]);
+      var cap = parseFloat(c[iCap]);
+      count++;
+      if (c[iStatus] === 'reported') reported++;
+      if (!isNaN(cap)) { total += cap; if (c[iStatus] === 'reported') done += cap; }
+      if (!season && iSeason >= 0) season = c[iSeason];
+      if (!asOf && iAsOf >= 0) asOf = c[iAsOf];
+    }
+    if (!total) return false;
+    var pct = Math.max(0, Math.min(1, done / total)) * 100;
+    fill.style.width = pct.toFixed(1) + '%';
+    var long = (season ? season + ' earnings season' : 'Earnings season') + ' — ' + pct.toFixed(0) + '% of S&P 500 market cap reported';
+    var short = (season ? season + ' · ' : '') + pct.toFixed(0) + '% of S&P cap reported';
+    var fit = function () { label.textContent = label.parentElement.clientWidth < 440 ? short : long; };
+    fit();
+    window.addEventListener('resize', fit);
+    label.parentElement.title = reported + ' of ' + count + ' S&P 500 companies have reported' + (asOf ? ' (as of ' + asOf + ')' : '') + '.';
+    return true;
+  }
+
+  function loadSeasonProgress() {
+    fetch('reports/quarter_progress.csv')
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
+      .then(function (text) { if (!renderSeasonProgress(text)) renderQuarterProgress(); })
+      .catch(function () { renderQuarterProgress(); });
+  }
+
   function renderQuarterProgress() {
     var fill = document.getElementById('quarter-progress-fill');
     var label = document.getElementById('quarter-progress-label');
@@ -191,7 +244,7 @@
     label.textContent = year + ' Q' + quarter + ' — ' + pct.toFixed(0) + '% elapsed';
   }
 
-  renderQuarterProgress();
+  loadSeasonProgress();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', loadCalendar);

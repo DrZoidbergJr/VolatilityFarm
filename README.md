@@ -57,6 +57,20 @@ npx wrangler dev --port 8787 --ip 127.0.0.1   # local; the site uses it when ser
 npx wrangler deploy    # publish changes
 ```
 
+## Earnings-season progress (Calendar bar)
+
+`reports/quarter_progress.csv` lists every S&P 500 company (share classes merged) with its market cap and its
+earnings date in the current reporting window; the Calendar bar shows the share of total market cap that has
+reported (`Q3 2026 earnings season — 94% of S&P 500 market cap reported`), and falls back to "% of quarter elapsed"
+if the file is missing.
+
+- `scripts/update_quarter_progress.py` builds it from Massive (`/v3/reference/tickers/{t}` market caps,
+  `/benzinga/v1/earnings` dates) and Wikipedia's S&P 500 list (fallback copy: `scripts/data/sp500_constituents.csv`).
+  Key: `MASSIVE_API_KEY`, else `Benzinga/api_key` from `~/airflow-local/papermill/notebooks/keys.json`.
+- `scripts/run_quarter_progress.ps1` runs it in a dedicated clone (`%LOCALAPPDATA%\VolatilityFarmepo`) and
+  pushes the CSV when it changed; it is scheduled as the Windows task **VolatilityFarm Quarter Progress**
+  (weekdays 23:30 local). Log: `%LOCALAPPDATA%\VolatilityFarm\quarter_progress.log`.
+
 ## Pre-commit hook
 
 Git hooks aren't versioned, so each clone needs this once:
