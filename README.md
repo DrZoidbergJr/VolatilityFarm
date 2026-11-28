@@ -67,7 +67,7 @@ if the file is missing.
 - `scripts/update_quarter_progress.py` builds it from Massive (`/v3/reference/tickers/{t}` market caps,
   `/benzinga/v1/earnings` dates) and Wikipedia's S&P 500 list (fallback copy: `scripts/data/sp500_constituents.csv`).
   Key: `MASSIVE_API_KEY`, else `Benzinga/api_key` from `~/airflow-local/papermill/notebooks/keys.json`.
-- `scripts/run_quarter_progress.ps1` runs it in a dedicated clone (`%LOCALAPPDATA%\VolatilityFarmepo`) and
+- `scripts/run_quarter_progress.ps1` runs it in a dedicated clone (`%LOCALAPPDATA%\VolatilityFarm\repo`) and
   pushes the CSV when it changed; it is scheduled as the Windows task **VolatilityFarm Quarter Progress**
   (weekdays 23:30 local). Log: `%LOCALAPPDATA%\VolatilityFarm\quarter_progress.log`.
 
