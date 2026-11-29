@@ -2,10 +2,10 @@
   var HAIR = '#EAE2F6'; var MUTED = '#7A6191'; var INK = '#2B1240';
   var MONO = "'IBM Plex Mono',monospace";
   var DRIVER_SERIES = [
-    { key: 'MarketSVD1', label: 'Beta', color: '#4C1D95' },
-    { key: 'MarketSVD2', label: 'Driver2', color: '#6D28D9' },
-    { key: 'MarketSVD3', label: 'Bonds', color: '#8B5CF6' },
-    { key: 'MarketSVD4', label: 'Value', color: '#B42318' },
+    { key: 'MarketSVD1', label: 'Broad breath', color: '#4C1D95' },
+    { key: 'MarketSVD2', label: 'Dollar', color: '#6D28D9' },
+    { key: 'MarketSVD3', label: 'Rates', color: '#8B5CF6' },
+    { key: 'MarketSVD4', label: 'Value / Small caps', color: '#B42318' },
     { key: 'MarketSVD5', label: 'Risk', color: '#047857' }
   ];
 
