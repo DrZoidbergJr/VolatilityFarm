@@ -1,9 +1,9 @@
 metric,value
-Beta to SPX,2.3755
-Alpha to SPX,0.5887
-Sharpe,0.4131
-Calmar,0.1485
-Max drawdown,-0.3430
-Average position duration (days),21.2
+Beta to SPX,2.4104
+Alpha to SPX,0.7642
+Sharpe,0.6746
+Calmar,0.8842
+Max drawdown,-0.343
+Average position duration (days),21.3
 Number of positions,10
-Average Positions Traded PM,17.4
+Average Positions Traded PM,15.4
