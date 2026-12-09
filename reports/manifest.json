@@ -6,9 +6,25 @@
     "og_image": "/og-image.png"
   },
   "hero": [
-    "okta-inc-2026-12-02"
+    "chewy-inc-2026-12-09"
   ],
   "reports": [
+    {
+      "slug": "chewy-inc-2026-12-09",
+      "ticker": "CHWY",
+      "company": "Chewy, Inc.",
+      "date": "2026-12-09",
+      "headline": "Chewy’s beat is real; the 27% gap is what the next month has to hold",
+      "dek": "Q3 FY26 came in above the top of guidance on sales and margin, full-year guidance went up, and the board added $1.25B to the buyback. The stock re-priced from $20.57 to about $26 in one morning, so most of that is now in the price. Over the next 10–30 days the question is whether the gap holds: Chewy has faded its last two positive earnings gaps within a month, and the broad market is in a choppy, high-volatility regime.",
+      "tag": "Companies",
+      "sections": 16,
+      "href": "reports/chewy-inc-2026-12-09.htm",
+      "more_reports": [
+        "okta-inc-2026-12-02",
+        "dollar-tree-inc-2026-11-25",
+        "take-two-interactive-software-inc-2026-11-20"
+      ]
+    },
     {
       "slug": "okta-inc-2026-12-02",
       "ticker": "OKTA",
@@ -20,9 +36,9 @@
       "sections": 16,
       "href": "reports/okta-inc-2026-12-02.htm",
       "more_reports": [
+        "chewy-inc-2026-12-09",
         "dollar-tree-inc-2026-11-25",
-        "take-two-interactive-software-inc-2026-11-20",
-        "target-corporation-2026-11-19"
+        "take-two-interactive-software-inc-2026-11-20"
       ]
     },
     {
