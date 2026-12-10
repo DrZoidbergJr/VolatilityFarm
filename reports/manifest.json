@@ -6,9 +6,25 @@
     "og_image": "/og-image.png"
   },
   "hero": [
-    "chewy-inc-2026-12-09"
+    "adobe-inc-2026-12-10"
   ],
   "reports": [
+    {
+      "slug": "adobe-inc-2026-12-10",
+      "ticker": "ADBE",
+      "company": "Adobe Inc.",
+      "date": "2026-12-10",
+      "headline": "Adobe beat the quarter and guided its growth to about 3%; the $193 June low is the next test",
+      "dek": "Fourth-quarter revenue of $6.87B and non-GAAP EPS of $6.38 both cleared consensus, but the fiscal 2027 outlook — revenue of $27.9–28.1B against $29.05B expected and ending ARR growth of roughly 3% — resets the growth story the stock was still being valued on. With 86.5% of daily variance company-specific and every broad-market group in its worst regime for ADBE, the estimate-cut cycle should set direction over the next 10–30 days, and the bear case is favoured unless the $193.41 June closing low holds once the target cuts are in.",
+      "tag": "Companies",
+      "sections": 16,
+      "href": "reports/adobe-inc-2026-12-10.htm",
+      "more_reports": [
+        "chewy-inc-2026-12-09",
+        "okta-inc-2026-12-02",
+        "dollar-tree-inc-2026-11-25"
+      ]
+    },
     {
       "slug": "chewy-inc-2026-12-09",
       "ticker": "CHWY",
@@ -20,9 +36,9 @@
       "sections": 16,
       "href": "reports/chewy-inc-2026-12-09.htm",
       "more_reports": [
+        "adobe-inc-2026-12-10",
         "okta-inc-2026-12-02",
-        "dollar-tree-inc-2026-11-25",
-        "take-two-interactive-software-inc-2026-11-20"
+        "dollar-tree-inc-2026-11-25"
       ]
     },
     {
