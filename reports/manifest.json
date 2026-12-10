@@ -6,7 +6,8 @@
     "og_image": "/og-image.png"
   },
   "hero": [
-    "adobe-inc-2026-12-10"
+    "adobe-inc-2026-12-10",
+    "birkenstock-holding-plc-2026-12-10"
   ],
   "reports": [
     {
@@ -20,9 +21,25 @@
       "sections": 16,
       "href": "reports/adobe-inc-2026-12-10.htm",
       "more_reports": [
+        "birkenstock-holding-plc-2026-12-10",
         "chewy-inc-2026-12-09",
-        "okta-inc-2026-12-02",
-        "dollar-tree-inc-2026-11-25"
+        "okta-inc-2026-12-02"
+      ]
+    },
+    {
+      "slug": "birkenstock-holding-plc-2026-12-10",
+      "ticker": "BIRK",
+      "company": "Birkenstock Holding plc",
+      "date": "2026-12-10",
+      "headline": "Birkenstock’s FY27 reset, not its cheap multiple, decides the next month",
+      "dek": "Fiscal Q4 beat on revenue, margin and EPS. The FY27 guide did the damage: 5–6% constant-currency growth, a flat Americas and inventory up 22%. The stock gapped about 14% to an all-time low near $28 this morning. At roughly 11× guided FY27 earnings the shares are cheap. But over the next 10–30 days the tape is set by analyst estimate cuts and US holiday sell-through. The one thing that reversed May’s identical gap, an accelerated buyback, is harder to repeat at 2.2× net leverage.",
+      "tag": "Companies",
+      "sections": 16,
+      "href": "reports/birkenstock-holding-plc-2026-12-10.htm",
+      "more_reports": [
+        "adobe-inc-2026-12-10",
+        "chewy-inc-2026-12-09",
+        "okta-inc-2026-12-02"
       ]
     },
     {
