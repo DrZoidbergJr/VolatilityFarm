@@ -6,10 +6,25 @@
     "og_image": "/og-image.png"
   },
   "hero": [
-    "adobe-inc-2026-12-10",
-    "birkenstock-holding-plc-2026-12-10"
+    "oracle-corporation-2026-12-15"
   ],
   "reports": [
+    {
+      "slug": "oracle-corporation-2026-12-15",
+      "ticker": "ORCL",
+      "company": "Oracle Corporation",
+      "date": "2026-12-15",
+      "headline": "Oracle’s cloud just beat. Its balance sheet still sets the price.",
+      "dek": "Last night’s Q2 FY27 print was the cleanest in a year — revenue +38%, cloud infrastructure +146%, Q3 guided above consensus — and the stock rose about 4–6% after hours from a three-year low. But ORCL sits in a strongly mean-reverting, high-volatility regime where every rally since October has been sold, the backlog shrank for the first time, and credit protection trades near 400bp. Over the next 10–30 days the evidence favours a relief bounce that is capped, not a trend change — the credit tape, not the cloud growth rate, decides the month.",
+      "tag": "Companies",
+      "sections": 16,
+      "href": "reports/oracle-corporation-2026-12-15.htm",
+      "more_reports": [
+        "adobe-inc-2026-12-10",
+        "birkenstock-holding-plc-2026-12-10",
+        "chewy-inc-2026-12-09"
+      ]
+    },
     {
       "slug": "adobe-inc-2026-12-10",
       "ticker": "ADBE",
@@ -21,9 +36,9 @@
       "sections": 16,
       "href": "reports/adobe-inc-2026-12-10.htm",
       "more_reports": [
+        "oracle-corporation-2026-12-15",
         "birkenstock-holding-plc-2026-12-10",
-        "chewy-inc-2026-12-09",
-        "okta-inc-2026-12-02"
+        "chewy-inc-2026-12-09"
       ]
     },
     {
