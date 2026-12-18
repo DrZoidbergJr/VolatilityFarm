@@ -6,9 +6,25 @@
     "og_image": "/og-image.png"
   },
   "hero": [
-    "jabil-inc-2026-12-17"
+    "micron-technology-inc-2026-12-18"
   ],
   "reports": [
+    {
+      "slug": "micron-technology-inc-2026-12-18",
+      "ticker": "MU",
+      "company": "Micron Technology, Inc.",
+      "date": "2026-12-18",
+      "headline": "Micron held its margin floor and raised it; the market sold the slowdown in growth anyway",
+      "dek": "Micron beat on every line in fiscal Q1 2027 and guided Q2 to $68B at an 87% gross margin, above consensus — yet the stock fell 7% overnight to $799.68, erasing Thursday's AI-rally gain and leaving it flat on the print. The market is pricing sequential growth slowing to 7%, not the margin. Over the next 10–30 days the counterweight is flow: Micron bought $19B of stock in seven sessions and has $52B of authorisation left, against a Volatile Chop regime that has faded every post-print move for a year.",
+      "tag": "Companies",
+      "sections": 16,
+      "href": "reports/micron-technology-inc-2026-12-18.htm",
+      "more_reports": [
+        "jabil-inc-2026-12-17",
+        "oracle-corporation-2026-12-15",
+        "adobe-inc-2026-12-10"
+      ]
+    },
     {
       "slug": "jabil-inc-2026-12-17",
       "ticker": "JBL",
@@ -20,9 +36,9 @@
       "sections": 16,
       "href": "reports/jabil-inc-2026-12-17.htm",
       "more_reports": [
+        "micron-technology-inc-2026-12-18",
         "oracle-corporation-2026-12-15",
-        "adobe-inc-2026-12-10",
-        "birkenstock-holding-plc-2026-12-10"
+        "adobe-inc-2026-12-10"
       ]
     },
     {
