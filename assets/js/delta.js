@@ -15,6 +15,7 @@
   var lastRender = null;
   var selectedFile = '';
   var shown = PAGE;
+  var historyOpen = false;
 
   // Quote-aware split so a quoted field holding commas stays intact.
   function splitLine(line) {
@@ -142,7 +143,26 @@
     var more = document.getElementById('delta-more');
     more.hidden = list.length <= shown;
     more.textContent = 'Show ' + Math.min(PAGE, list.length - shown) + ' more';
+    updateNav(list);
     return list;
+  }
+
+  // Prev/Next step through the filtered, ranked list; the table grows if the next row isn't listed yet.
+  function updateNav(list) {
+    list = list || filtered();
+    var i = list.map(function (e) { return e.file; }).indexOf(selectedFile);
+    document.getElementById('delta-prev').disabled = i <= 0;
+    document.getElementById('delta-next').disabled = i < 0 || i >= list.length - 1;
+    document.getElementById('delta-pos').textContent = i < 0 ? '' : (i + 1) + ' of ' + list.length;
+  }
+
+  function step(dir) {
+    var list = filtered();
+    var i = list.map(function (e) { return e.file; }).indexOf(selectedFile) + dir;
+    if (i < 0 || i >= list.length) return;
+    if (i >= shown) shown = Math.ceil((i + 1) / PAGE) * PAGE;
+    select(list[i].file);
+    renderTable();
   }
 
   function markSelected() {
@@ -154,6 +174,7 @@
     if (file === selectedFile) return;
     selectedFile = file;
     markSelected();
+    updateNav();
     updateHash();
     loadFile();
   }
@@ -288,6 +309,10 @@
     lastRender = null;
     var wrap = document.getElementById('delta-series');
     if (wrap) wrap.innerHTML = '';
+    var tbody = document.getElementById('delta-weights-tbody');
+    if (tbody) tbody.innerHTML = '';
+    var btn = document.getElementById('delta-history');
+    if (btn) btn.hidden = true;
   }
 
   function mainCanvas() { return document.getElementById('delta-chart'); }
@@ -298,6 +323,19 @@
     return m ? (+m[3]) + ' ' + MONTHS[+m[2] - 1] : '';
   }
 
+  // Index of the last forecast row within 30 calendar days of the last actual row (-1 if none).
+  function forecastTarget(labels, parts) {
+    if (parts.lastActual < 0) return -1;
+    var start = Date.parse(labels[parts.lastActual].slice(0, 10));
+    var target = -1;
+    for (var i = parts.lastActual + 1; i < labels.length; i++) {
+      if (parts.forecast[i] === null) continue;
+      if (Date.parse(labels[i].slice(0, 10)) - start > 30 * 864e5) break;
+      target = i;
+    }
+    return target;
+  }
+
   // One-line takeaway: current spread, the forecast about 30 days out, and the half-life.
   function renderSummary(e, labels, rows) {
     var el = document.getElementById('delta-summary');
@@ -305,13 +343,7 @@
     var parts = splitForecast(rows, 'Delta');
     if (parts.lastActual < 0) { el.textContent = ''; return; }
     var bits = ['Spread <b>' + formatDelta(parts.actual[parts.lastActual]) + '</b> on ' + shortDate(labels[parts.lastActual])];
-    var start = Date.parse(labels[parts.lastActual].slice(0, 10));
-    var target = -1;
-    for (var i = parts.lastActual + 1; i < rows.length; i++) {
-      if (parts.forecast[i] === null) continue;
-      if (Date.parse(labels[i].slice(0, 10)) - start > 30 * 864e5) break;
-      target = i;
-    }
+    var target = forecastTarget(labels, parts);
     if (target > 0) bits.push('expected <b>' + formatDelta(parts.forecast[target]) + '</b> by ' + shortDate(labels[target]));
     if (e.hl_spread_bars) bits.push('half-life ' + formatHalfLife(e));
     if (!isStable(e)) bits.push('<span style="color:#B54708">' + escapeHTML(STATUS_NAMES[e.last_status] || e.last_status) + '</span>');
@@ -334,19 +366,70 @@
     var seriesKeys = parsed.header.filter(function (h) { return !NON_SERIES[h]; });
     lastRender = { labels: labels, rows: rows, seriesKeys: seriesKeys };
     renderSummary(e, labels, rows);
+    renderWeights(e, labels, rows, seriesKeys);
     charts.push(makeChart(document.getElementById('delta-chart'), labels, rows, 'Delta', DELTA_COLOR, true, 'Spread'));
 
+    if (historyOpen) renderHistory();
+    setStatus('');
+    setShareEnabled(true);
+  }
+
+  function formatWeight(v) {
+    if (v === null || v === undefined || isNaN(v)) return '—';
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(3);
+  }
+
+  // Current weight per basket instrument plus its forecast about 30 days out; the history charts are opt-in.
+  function renderWeights(e, labels, rows, seriesKeys) {
+    var unit = e.Relation === 'level' ? '$1' : '1%';
+    document.getElementById('delta-weights-title').textContent = 'Weights · per ' + unit + ' exposure in ' + e.Ticker;
+    var th = 'padding:0 0 8px;font-family:' + MONO + ';font-size:10px;font-weight:400;letter-spacing:0.08em;text-transform:uppercase;color:' + MUTED;
+    var td = 'padding:10px 0;border-top:1px solid ' + HAIR;
+    var num = td + ';text-align:right;font-family:' + MONO + ';font-variant-numeric:tabular-nums;color:' + INK;
+    var target = -1;
+    var body = seriesKeys.map(function (k, i) {
+      var parts = splitForecast(rows, k);
+      if (target < 0) target = forecastTarget(labels, parts);
+      var now = parts.lastActual >= 0 ? parts.actual[parts.lastActual] : null;
+      var later = target > 0 ? parts.forecast[target] : null;
+      return '<tr><td style="' + td + ';color:' + INK + '"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:' +
+        SERIES_COLORS[i % SERIES_COLORS.length] + '"></span>' + escapeHTML(k) + '</td>' +
+        '<td style="' + num + '">' + formatWeight(now) + '</td>' +
+        '<td style="' + num + ';color:#5A4272">' + formatWeight(later) + '</td></tr>';
+    }).join('');
+    var later = target > 0 ? 'By ' + shortDate(labels[target]) : 'Forecast';
+    document.getElementById('delta-weights-tbody').innerHTML = seriesKeys.length ?
+      '<tr><th scope="col" style="' + th + ';text-align:left">Instrument</th><th scope="col" style="' + th + ';text-align:right">Now</th><th scope="col" style="' + th + ';text-align:right">' + later + '</th></tr>' + body :
+      '<tr><td style="' + td + ';font-family:' + MONO + ';font-size:12px;color:' + MUTED + '">No weights for this relation.</td></tr>';
+    document.getElementById('delta-history').hidden = !seriesKeys.length;
+  }
+
+  function renderHistory() {
+    if (!lastRender) return;
     var wrap = document.getElementById('delta-series');
+    var seriesKeys = lastRender.seriesKeys;
     wrap.innerHTML = seriesKeys.map(function (k, i) {
-      return '<div class="delta-series-card" style="background:#FAF8FE;border:1px solid #EAE2F6;border-radius:3px;padding:20px;display:flex;flex-direction:column">' +
+      return '<div class="delta-series-card" style="background:#fff;border:1px solid #EAE2F6;border-radius:3px;padding:16px;display:flex;flex-direction:column">' +
         '<div style="font-family:' + MONO + ';font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9;margin-bottom:12px">' + escapeHTML(k) + '</div>' +
         '<div style="position:relative;height:220px"><canvas id="delta-series-' + i + '"></canvas></div></div>';
     }).join('');
     seriesKeys.forEach(function (k, i) {
-      charts.push(makeChart(document.getElementById('delta-series-' + i), labels, rows, k, SERIES_COLORS[i % SERIES_COLORS.length], false, 'Exposures'));
+      charts.push(makeChart(document.getElementById('delta-series-' + i), lastRender.labels, lastRender.rows, k, SERIES_COLORS[i % SERIES_COLORS.length], false, 'Exposures'));
     });
-    setStatus('');
-    setShareEnabled(true);
+  }
+
+  function toggleHistory() {
+    historyOpen = !historyOpen;
+    var btn = document.getElementById('delta-history');
+    btn.setAttribute('aria-expanded', String(historyOpen));
+    btn.textContent = historyOpen ? 'Hide history' : 'Show history';
+    var wrap = document.getElementById('delta-series');
+    wrap.style.display = historyOpen ? 'grid' : 'none';
+    if (historyOpen) { renderHistory(); return; }
+    // Drop only the history charts; the main chart (charts[0]) stays.
+    charts.slice(1).forEach(function (c) { c.destroy(); });
+    charts = charts.slice(0, 1);
+    wrap.innerHTML = '';
   }
 
   // Deep links: #delta/<TICKER>/<FILE-STEM>, FILE-STEM = manifest file name without ".csv".
@@ -519,6 +602,7 @@
           var list = renderTable();
           selectedFile = list.length ? list[0].file : '';
           markSelected();
+          updateNav(list);
         }
         ['delta-ticker', 'delta-strength', 'delta-type', 'delta-hide-weak'].forEach(function (id) {
           document.getElementById(id).addEventListener('change', onFilterChange);
@@ -535,6 +619,9 @@
           select(row.getAttribute('data-file'));
         });
         document.getElementById('delta-more').addEventListener('click', function () { shown += PAGE; renderTable(); });
+        document.getElementById('delta-prev').addEventListener('click', function () { step(-1); });
+        document.getElementById('delta-next').addEventListener('click', function () { step(1); });
+        document.getElementById('delta-history').addEventListener('click', toggleHistory);
         document.getElementById('delta-share').addEventListener('click', shareCurrent);
         window.addEventListener('hashchange', function () {
           if (applyHash()) { loadFile(); scrollToSection(); }
