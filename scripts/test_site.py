@@ -98,9 +98,11 @@ def test_hero(page, base_url, manifest):
 
 
 def test_archive(page, base_url, manifest):
-    """Every report appears in the archive; collapse/expand count is right."""
+    """Every non-hero report appears in the archive (hero reports live in
+    Latest only); collapse/expand count is right."""
     passed = True
-    reports = manifest["reports"]
+    hero = set(manifest["hero"])
+    reports = [r for r in manifest["reports"] if r["slug"] not in hero]
     VISIBLE_COUNT = 4
 
     page.goto(f"{base_url}/index.html", wait_until="load", timeout=20000)
@@ -119,7 +121,7 @@ def test_archive(page, base_url, manifest):
     if extra:
         passed = fail(f"archive lists {len(extra)} report(s) not in manifest: {sorted(extra)}")
     if not missing and not extra:
-        ok(f"archive lists all {len(reports)} reports exactly once")
+        ok(f"archive lists all {len(reports)} non-hero reports exactly once")
 
     # Check the attribute AND the actual rendered visibility -- the bare
     # `hidden` attribute alone does not guarantee display:none if an
@@ -192,6 +194,17 @@ CALENDAR_COLUMNS = [
 ]
 
 
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def short_day(value):
+    """Python mirror of vfUI.day() in assets/js/common.js: "2026-12-14" -> "14 Dec"."""
+    parts = value.split("-")
+    if len(parts) == 3 and parts[1].isdigit() and parts[2][:2].isdigit():
+        return f"{int(parts[2][:2])} {MONTHS[int(parts[1]) - 1]}"
+    return value
+
+
 def format_cell(value, kind):
     """Python mirror of formatCell() in index_template.html."""
     if value is None or value == "":
@@ -202,15 +215,12 @@ def format_cell(value, kind):
         except ValueError:
             return value
         if n == 0:
-            return "-"
+            return "n/m"
         if abs(n) > 10:
-            return "-"
+            return "n/m"
         return f"{n * 100:.2f}%"
     if kind == "date":
-        parts = value.split("-")
-        if len(parts) == 3:
-            return parts[0][2:] + "/" + parts[1] + "/" + parts[2]
-        return value
+        return short_day(value)
     return value
 
 
@@ -239,10 +249,7 @@ def format_drift_cell(value, kind):
             return value
         return f"{n + 0.0:.2f}%"  # + 0.0 turns -0.0 into 0.0, matching JS toFixed
     if kind == "date":
-        parts = value.split("-")
-        if len(parts) == 3:
-            return parts[0][2:] + "/" + parts[1] + "/" + parts[2]
-        return value
+        return short_day(value)
     return value
 
 

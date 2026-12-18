@@ -2,7 +2,7 @@
 (function () {
   var SITE = 'https://volatilityfarm.com/';
   var REGIME_PANELS = [
-    ['regime-chart-voo', 'SP500'], ['regime-chart-vixy', 'Volatility'], ['regime-chart-aaau', 'Gold'],
+    ['regime-chart-voo', 'S&P 500'], ['regime-chart-vixy', 'Volatility'], ['regime-chart-aaau', 'Gold'],
     ['regime-chart-bsv', 'Short-term bonds'], ['regime-chart-biv', 'Intermediate bonds'], ['regime-chart-blv', 'Long-term bonds']
   ];
 
@@ -19,7 +19,7 @@
   function buildRegimes() {
     var breath = chartOf('regime-chart-breath');
     var asof = lastLabel(breath);
-    var card = vfShare.newCanvas('Market regimes', 'US market breadth and regimes: SP500, volatility, gold and bonds', asof ? 'AS OF ' + asof : '');
+    var card = vfShare.newCanvas('Market regimes', 'US market breadth and regimes: S&P 500, volatility, gold and bonds', asof ? 'AS OF ' + asof : '');
     var ctx = card.ctx; var gap = 12;
     var breathH = 116;
     var r = vfShare.panel(ctx, card.left, card.top, card.width, breathH, 'US market breadth');

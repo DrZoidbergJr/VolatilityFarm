@@ -24,6 +24,12 @@
     return rows;
   }
 
+  // Plain-language reading of the latest point, e.g. "Now: volatile, mean-reverting".
+  function describe(p) {
+    function side(v, neg, pos) { return Math.abs(v) < 0.15 ? 'borderline ' + (v < 0 ? neg : pos) : (v < 0 ? neg : pos); }
+    return 'Now: ' + side(p.y, 'calm', 'volatile') + ', ' + side(p.x, 'mean-reverting', 'trending');
+  }
+
   function renderRegimeChart(canvasId, points, rgb) {
     var canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -205,14 +211,15 @@
             backgroundColor: '#fff', borderColor: HAIR, borderWidth: 1, titleColor: INK, bodyColor: INK,
             titleFont: { family: MONO, size: 10 }, bodyFont: { family: MONO, size: 11 }, padding: 8,
             callbacks: {
-              title: function (items) { return items.length ? labels[items[0].dataIndex] : ''; },
+              title: function (items) { return items.length ? vfUI.day(labels[items[0].dataIndex]) + ', ' + labels[items[0].dataIndex].slice(11, 16) : ''; },
               label: function (c) { return (c.parsed.y * 100).toFixed(1) + '%'; }
             }
           }
         },
         scales: {
           x: {
-            ticks: { color: MUTED, font: { family: MONO, size: 9 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+            ticks: { color: MUTED, font: { family: MONO, size: 9 }, maxRotation: 0, autoSkip: true, autoSkipPadding: 16, maxTicksLimit: 8,
+              callback: function (v) { return vfUI.day(this.getLabelForValue(v)); } },
             grid: { display: false }, border: { color: HAIR }
           },
           y: {
@@ -243,7 +250,10 @@
             return { x: parseFloat(r[t.key + '_H']), y: parseFloat(r[t.key + '_std']) };
           }).filter(function (p) { return !isNaN(p.x) && !isNaN(p.y); });
           renderRegimeChart(t.canvas, points, t.color);
+          var read = document.getElementById('regime-read-' + t.key.toLowerCase());
+          if (read) read.textContent = points.length ? describe(points[points.length - 1]) : '';
         });
+        vfUI.asOf('regimes-asof', rows.map(function (r) { return r.timestamp; }));
       })
       .catch(function (err) {
         console.warn('[regimes] failed to load market regimes CSV:', err);

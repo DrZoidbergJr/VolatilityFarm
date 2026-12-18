@@ -66,6 +66,26 @@
     });
   }
 
+  // Archive search: matches ticker or company across every row, collapsed ones included. Clearing it
+  // restores the collapsed view (rows still carrying `hidden` stay hidden).
+  var archiveSearch = document.getElementById('archive-search');
+  if (archiveSearch) {
+    archiveSearch.addEventListener('input', function () {
+      var q = archiveSearch.value.trim().toLowerCase();
+      var rows = document.querySelectorAll('.archive-row');
+      var shown = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var match = q ? (rows[i].getAttribute('data-search') || '').indexOf(q) !== -1 : !rows[i].hasAttribute('hidden');
+        rows[i].style.display = match ? 'grid' : 'none';
+        if (match) shown++;
+      }
+      var wrap = document.getElementById('earlier-reports-wrap');
+      if (wrap) wrap.style.display = q || !document.querySelector('.archive-row[hidden]') ? 'none' : 'flex';
+      document.getElementById('archive-count').textContent = q ? shown + (shown === 1 ? ' report' : ' reports') : '';
+      document.getElementById('archive-empty').hidden = !q || shown > 0;
+    });
+  }
+
   window.__vfCloseReport = closeReport;
   window.__vfReadingOpen = function () { return readingView.style.display !== 'none'; };
 })();

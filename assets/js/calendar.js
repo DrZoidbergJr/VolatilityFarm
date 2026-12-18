@@ -66,21 +66,35 @@
     return rows;
   }
 
+  // '\u2014' = no data; 'n/m' (not meaningful) = zero or implausibly large, i.e. the relation is too uncertain to show.
   function formatCell(value, kind) {
     if (value === '' || value === undefined || value === null) return '\u2014';
     if (kind === 'pct') {
       var n = parseFloat(value);
       if (isNaN(n)) return value;
-      if (n === 0) return '-';
-      if (Math.abs(n) > 10) return '-';
+      if (n === 0) return 'n/m';
+      if (Math.abs(n) > 10) return 'n/m';
       return (n * 100).toFixed(2) + '%';
     }
-    if (kind === 'date') {
-      var parts = value.split('-');
-      if (parts.length === 3) return parts[0].slice(2) + '/' + parts[1] + '/' + parts[2];
-      return value;
-    }
+    if (kind === 'date') return vfUI.day(value);
     return value;
+  }
+
+  // A ticker links to its report when one was published within a week of the calendar date.
+  var reportsByTicker = {};
+  function reportFor(ticker, date) {
+    var t = Date.parse(date);
+    return (reportsByTicker[ticker] || []).filter(function (r) {
+      var d = (Date.parse(r.date) - t) / 864e5;
+      return d >= -3 && d <= 7;
+    })[0] || null;
+  }
+
+  function cellHTML(row, col, text) {
+    if (col.key !== 'ticker') return text;
+    var r = reportFor(row.ticker, row.date);
+    return r ? '<a href="' + r.href + '" class="report-link" data-title="' + r.ticker + ' &middot; ' + r.company +
+      '" title="Read the ' + r.ticker + ' report" style="color:#6D28D9;text-decoration:underline;text-underline-offset:3px">' + text + '</a>' : text;
   }
 
   function renderTable(rows) {
@@ -96,7 +110,8 @@
       'font-family:\'IBM Plex Mono\',monospace;font-size:9px;letter-spacing:0.03em;text-transform:uppercase;' +
       'color:#6D28D9;white-space:nowrap';
 
-    var groupHtml = '<th rowspan="2" style="' + groupThStyle + '">' + DATE_COL.label + '</th>' + '<th rowspan="2" style="' + groupThStyle + '">' + TICKER_COL.label + '</th>';
+    var groupHtml = '<th rowspan="2" class="vf-sticky1" style="' + groupThStyle + ';background:#fff">' + DATE_COL.label + '</th>' +
+      '<th rowspan="2" class="vf-sticky2" style="' + groupThStyle + ';background:#fff">' + TICKER_COL.label + '</th>';
     var subHtml = '';
     for (var g = 0; g < GROUPS.length; g++) {
       var grp = GROUPS[g];
@@ -121,17 +136,19 @@
     var bodyHtml = '';
     for (var r = 0; r < rows.length; r++) {
       var isToday = rows[r].date === today;
-      var rowStyle = isToday ? ' style="background:#DCCEF4"' : '';
-      bodyHtml += '<tr' + rowStyle + '>';
+      var rowBg = isToday ? '#DCCEF4' : '';
+      bodyHtml += '<tr' + (rowBg ? ' style="background:' + rowBg + '"' : '') + '>';
       for (var c = 0; c < COLUMNS.length; c++) {
         var col = COLUMNS[c];
         var raw = rows[r][col.key];
         var isGroupStart = GROUP_START_INDEXES.indexOf(c) !== -1;
         var tdBorder = isGroupStart ? ';border-left:1px solid #EAE2F6' : '';
+        var sticky = c < 2 ? ' class="vf-sticky' + (c + 1) + '"' : '';
+        var stickyBg = c < 2 ? ';background:' + (rowBg || '#fff') : '';
         var cellText = formatCell(raw, col.kind);
-        bodyHtml += '<td style="text-align:center;padding:6px 4px;border-bottom:1px solid #EAE2F6;' +
-          'font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:#2B1240;white-space:nowrap' + tdBorder + '">' +
-          cellText + '</td>';
+        bodyHtml += '<td' + sticky + ' style="text-align:center;padding:6px 4px;border-bottom:1px solid #EAE2F6;' +
+          'font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:#2B1240;white-space:nowrap' + tdBorder + stickyBg + '">' +
+          cellHTML(rows[r], col, cellText) + '</td>';
       }
       bodyHtml += '</tr>';
     }
@@ -155,10 +172,15 @@
   function loadCalendar() {
     if (!document.getElementById('calendar-table')) return;
     showStatus(vfUI.message('loading', 'calendar data'));
-    fetch('reports/res_relevant_slice.csv')
-      .then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.text();
+    // Report links are a nice-to-have: a failed manifest fetch just leaves tickers unlinked.
+    var manifest = fetch('reports/manifest.json')
+      .then(function (res) { return res.ok ? res.json() : { reports: [] }; })
+      .catch(function () { return { reports: [] }; });
+    Promise.all([fetch('reports/res_relevant_slice.csv'), manifest])
+      .then(function (out) {
+        if (!out[0].ok) throw new Error('HTTP ' + out[0].status);
+        (out[1].reports || []).forEach(function (r) { (reportsByTicker[r.ticker] = reportsByTicker[r.ticker] || []).push(r); });
+        return out[0].text();
       })
       .then(function (text) {
         var rows = parseCSV(text);
@@ -168,6 +190,7 @@
         }
         renderTable(rows);
         showTable();
+        vfUI.asOf('calendar-asof', rows.map(function (r) { return r.date; }));
       })
       .catch(function (err) {
         showStatus(vfUI.message('error', 'calendar data'));

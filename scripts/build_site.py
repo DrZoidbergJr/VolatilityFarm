@@ -218,6 +218,37 @@ def build_jsonld(manifest):
 # Hero + archive HTML blocks (for index.html body)
 # ---------------------------------------------------------------------
 
+VERDICT_RE = re.compile(r'class="verdict".*?<span class="badge [^"]*">(.*?)</span>', re.S)
+VERDICT_COLORS = {  # first word of the badge -> (text, background)
+    "Bullish": ("#047857", "#ECFDF3"),
+    "Bearish": ("#B42318", "#FEF3F2"),
+    "Mixed": ("#B54708", "#FFFAEB"),
+}
+
+
+def report_verdict(r):
+    """The report's own "Overall view" badge text, e.g. "Mixed · upward bias" (None if absent)."""
+    try:
+        with open(os.path.join(ROOT, r["href"]), "r", encoding="utf-8") as f:
+            m = VERDICT_RE.search(f.read())
+    except OSError:
+        return None
+    if not m:
+        return None
+    label = re.sub(r"<[^>]+>", "", m.group(1)).replace("&middot;", "·").strip()
+    return label or None
+
+
+def verdict_chip(label, short=False):
+    if not label:
+        return ""
+    word = re.split(r"[\s·]", label)[0]
+    color, bg = VERDICT_COLORS.get(word, ("#4C1D95", "#F3EEFC"))
+    text = word if short else label
+    return (f'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;'
+            f'color:{color};background:{bg};border-radius:2px;padding:5px 9px;white-space:nowrap" title="Overall view: {esc_attr(label)}">{esc_html(text)}</span>')
+
+
 def card_html(r, highlighted):
     border = "2px solid #B42318" if highlighted else "1px solid #EAE2F6"
     tag_label = "Highlighted" if highlighted else "New"
@@ -230,6 +261,8 @@ def card_html(r, highlighted):
     company = esc_html(r["company"])
     dek = r["dek"]
     headline = r["headline"]
+    verdict = verdict_chip(report_verdict(r))
+    verdict_html = f'<div style="display:flex">{verdict}</div>\n' if verdict else ""
 
     return f'''<div style="display:flex;flex-direction:column;gap:24px">
 <a href="{href}" data-title="{ticker} &middot; {company}" class="report-link vf-hero-card" style="display:block;background:#FAF8FE;border:{border};border-radius:3px;padding:clamp(28px,3vw,44px);color:#2B1240;min-height:300px;cursor:pointer">
@@ -241,14 +274,14 @@ def card_html(r, highlighted):
 <div style="display:flex;flex-direction:column;gap:14px">
 <div style="font-family:'Libre Baskerville',serif;font-size:clamp(24px,2.4vw,30px);line-height:1.35;color:#2B1240">{ticker} &middot; {company}</div>
 <div style="width:48px;height:2px;background:#8B5CF6"></div>
-<div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B4C85">{esc_html(r['tag'])} &middot; {r['sections']} sections &middot; tables, charts, verdict</div>
+{verdict_html}<div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6B4C85">{esc_html(r['tag'])} &middot; {r['sections']} sections &middot; tables, charts, verdict</div>
 </div>
 </div>
 </a>
 <div style="display:flex;flex-direction:column;gap:22px">
 <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:{tag_color};background:{tag_bg};border-radius:2px;padding:5px 9px">{tag_label}</span>
-<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7A6191">{date_human} &middot; {esc_html(r['tag'])} &middot; Read</span>
+<span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7A6191">{date_human} &middot; {esc_html(r['tag'])}</span>
 </div>
 <h2 style="font-family:'Libre Baskerville',serif;font-weight:400;font-size:clamp(22px,2.4vw,28px);line-height:1.3;margin:0;text-wrap:pretty">{headline}</h2>
 <p style="font-size:15px;line-height:1.75;color:#453059;margin:0;text-wrap:pretty">{dek}</p>
@@ -286,17 +319,20 @@ def archive_row_html(r, hidden):
     hidden_attr = " hidden" if hidden else ""
     display = "none" if hidden else "grid"
     href = esc_attr(r["href"])
+    search = esc_attr(f'{r["ticker"]} {r["company"]}'.lower())
+    verdict = verdict_chip(report_verdict(r), short=True) or f'<span>{esc_html(r["tag"])}</span>'
     return (
-        f'<a href="{href}" data-title="{esc_html(r["ticker"])} &middot; {esc_html(r["company"])}" '
+        f'<a href="{href}" data-title="{esc_html(r["ticker"])} &middot; {esc_html(r["company"])}" data-search="{search}" '
         f'class="archive-row report-link vf-archive-row"{hidden_attr} style="display:{display};grid-template-columns:minmax(96px,110px) '
         'minmax(220px,1fr) minmax(90px,120px) 64px;gap:clamp(12px,2vw,32px);align-items:baseline;padding:22px 4px;'
         'border-top:1px solid #EAE2F6;color:#2B1240;cursor:pointer">\n'
         f'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:#6D28D9">{date_human}</span>\n'
         '<span style="display:flex;flex-direction:column;gap:6px">\n'
-        f'<span style="font-family:\'Libre Baskerville\',serif;font-size:clamp(16px,1.5vw,19px);line-height:1.4">{esc_html(r["company"])}</span>\n'
+        f'<span style="font-family:\'Libre Baskerville\',serif;font-size:clamp(16px,1.5vw,19px);line-height:1.4">'
+        f'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:0.8em;color:#6D28D9">{esc_html(r["ticker"])}</span> &middot; {esc_html(r["company"])}</span>\n'
         f'<span style="font-size:14px;line-height:1.7;color:#5A4272;text-wrap:pretty">{r["dek"]}</span>\n'
         '</span>\n'
-        f'<span style="font-family:\'IBM Plex Mono\',monospace;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9">{esc_html(r["tag"])}</span>\n'
+        f'<span style="display:flex">{verdict}</span>\n'
         '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:#7A6191;text-align:right">Read</span>\n'
         '</a>'
     )
@@ -304,7 +340,9 @@ def archive_row_html(r, hidden):
 
 def build_archive_html(manifest):
     VISIBLE_COUNT = 4
-    reports_sorted = sorted(manifest["reports"], key=lambda r: r["date"], reverse=True)
+    # The Latest (hero) reports already sit at the top of the page, so the archive starts after them.
+    hero = set(manifest["hero"])
+    reports_sorted = sorted((r for r in manifest["reports"] if r["slug"] not in hero), key=lambda r: r["date"], reverse=True)
     rows = [archive_row_html(r, hidden=(i >= VISIBLE_COUNT)) for i, r in enumerate(reports_sorted)]
     earlier_count = max(0, len(reports_sorted) - VISIBLE_COUNT)
     rows_html = "\n".join(rows)

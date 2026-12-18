@@ -50,5 +50,21 @@
     el.style.display = 'none';
   }
 
-  window.vfUI = { message: message, chart: chart, block: block };
+  // Dates: "2026-12-14" (optionally with a time) -> "14 Dec" / "14 Dec 2026".
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function day(iso, withYear) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    if (!m) return iso || '';
+    return (+m[3]) + ' ' + MONTHS[+m[2] - 1] + (withYear ? ' ' + m[1] : '');
+  }
+
+  // "Data through <latest date>" line under a section intro; dates are ISO strings, the latest one wins.
+  function asOf(id, dates) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var latest = (dates || []).filter(function (d) { return /^\d{4}-\d{2}-\d{2}/.test(d || ''); }).sort().pop();
+    el.textContent = latest ? 'Data through ' + day(latest, true) : '';
+  }
+
+  window.vfUI = { message: message, chart: chart, block: block, day: day, asOf: asOf };
 })();

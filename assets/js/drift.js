@@ -66,12 +66,42 @@
       if (isNaN(n)) return value;
       return n.toFixed(2) + '%';
     }
-    if (kind === 'date') {
-      var parts = value.split('-');
-      if (parts.length === 3) return parts[0].slice(2) + '/' + parts[1] + '/' + parts[2];
-      return value;
-    }
+    if (kind === 'date') return vfUI.day(value);
     return value;
+  }
+
+  var SIDE_TITLES = { F: 'F: full history, up to 20 years of data', L: 'L: weighted towards recent data' };
+
+  // Cell shading: green for positive, red for negative, stronger with size (full at 5%).
+  function heat(value) {
+    var n = parseFloat(value);
+    if (isNaN(n) || n === 0) return '';
+    var a = Math.min(Math.abs(n) / 5, 1) * 0.3;
+    return ';background:rgba(' + (n > 0 ? '5,150,105' : '220,38,38') + ',' + a.toFixed(3) + ')';
+  }
+
+  var allRows = [];
+  var showAll = false;
+
+  // Default view: the latest release date only. A search looks across every date.
+  function applyFilter() {
+    var q = (document.getElementById('drift-search').value || '').trim().toUpperCase();
+    var trs = document.querySelectorAll('#drift-tbody tr');
+    var latest = allRows.length ? allRows[0].Date : '';
+    var shown = 0;
+    for (var i = 0; i < trs.length; i++) {
+      var row = allRows[i];
+      var visible = q ? row.Ticker.toUpperCase().indexOf(q) === 0 : (showAll || row.Date === latest);
+      trs[i].style.display = visible ? '' : 'none';
+      if (visible) shown++;
+    }
+    var older = allRows.filter(function (r) { return r.Date !== latest; }).length;
+    var more = document.getElementById('drift-more');
+    more.hidden = !!q || !older;
+    more.textContent = showAll ? 'Latest date only' : 'Show all dates (' + allRows.length + ' releases)';
+    document.getElementById('drift-count').textContent = q ?
+      shown + (shown === 1 ? ' release matches' : ' releases match') :
+      showAll ? 'All ' + allRows.length + ' releases' : 'Releases on ' + vfUI.day(latest) + ' (' + shown + ')';
   }
 
   function renderDriftTable(rows) {
@@ -87,15 +117,18 @@
       'font-family:\'IBM Plex Mono\',monospace;font-size:9px;letter-spacing:0.03em;text-transform:uppercase;' +
       'color:#6D28D9;white-space:nowrap';
 
-    var groupHtml = '<th rowspan="2" style="' + groupThStyle + '">' + DATE_COL.label + '</th>' + '<th rowspan="2" style="' + groupThStyle + '">' + TICKER_COL.label + '</th>';
+    var groupHtml = '<th rowspan="2" class="vf-sticky1" style="' + groupThStyle + ';background:#fff">' + DATE_COL.label + '</th>' +
+      '<th rowspan="2" class="vf-sticky2" style="' + groupThStyle + ';background:#fff">' + TICKER_COL.label + '</th>';
     var subHtml = '';
     for (var g = 0; g < GROUPS.length; g++) {
       var grp = GROUPS[g];
       groupHtml += '<th colspan="' + grp.cols.length + '" style="' + groupThStyle +
-        ';border-left:1px solid #EAE2F6;white-space:normal;max-width:76px">' + grp.label + '</th>';
+        ';border-left:1px solid #EAE2F6;white-space:normal;max-width:76px" title="Enter ' + grp.label.split(' ')[0] + ' after the release">' + grp.label + '</th>';
       for (var c = 0; c < grp.cols.length; c++) {
         var borderLeft = c === 0 ? ';border-left:1px solid #EAE2F6' : '';
-        subHtml += '<th style="' + subThStyle + borderLeft + '">' + grp.cols[c].label + '</th>';
+        var parts = grp.cols[c].label.split(' ');
+        var title = 'Exit ' + parts[0] + ' after entry. ' + SIDE_TITLES[parts[1]];
+        subHtml += '<th style="' + subThStyle + borderLeft + ';cursor:help" title="' + title + '">' + grp.cols[c].label + '</th>';
       }
     }
     groupRow.innerHTML = groupHtml;
@@ -118,16 +151,19 @@
         if (!isNaN(dn) && Math.abs(dn) > Math.abs(maxDrift)) maxDrift = dn;
       }
       var driftBg = maxDrift >= 5 ? '#059669' : (maxDrift <= -5 ? '#DC2626' : '');
-      var rowStyle = driftBg ? ' style="background:' + driftBg + '"' : (isToday ? ' style="background:#DCCEF4"' : '');
-      bodyHtml += '<tr' + rowStyle + '>';
+      var rowBg = driftBg || (isToday ? '#DCCEF4' : '');
+      var ink = driftBg ? '#fff' : '#2B1240';
+      bodyHtml += '<tr' + (rowBg ? ' style="background:' + rowBg + '"' : '') + '>';
       for (var c = 0; c < COLUMNS.length; c++) {
         var col = COLUMNS[c];
         var raw = rows[r][col.key];
         var isGroupStart = GROUP_START_INDEXES.indexOf(c) !== -1;
         var tdBorder = isGroupStart ? ';border-left:1px solid #EAE2F6' : '';
+        var sticky = c < 2 ? ' class="vf-sticky' + (c + 1) + '"' : '';
+        var cellBg = c < 2 ? ';background:' + (rowBg || '#fff') : (driftBg || col.kind !== 'pct' ? '' : heat(raw));
         var cellText = formatCell(raw, col.kind);
-        bodyHtml += '<td style="text-align:center;padding:6px 4px;border-bottom:1px solid #EAE2F6;' +
-          'font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:#2B1240;white-space:nowrap' + tdBorder + '">' +
+        bodyHtml += '<td' + sticky + ' style="text-align:center;padding:6px 4px;border-bottom:1px solid #EAE2F6;' +
+          'font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:' + ink + ';white-space:nowrap' + tdBorder + cellBg + '">' +
           cellText + '</td>';
       }
       bodyHtml += '</tr>';
@@ -169,8 +205,13 @@
             return da < db ? 1 : (da > db ? -1 : a.i - b.i);
           })
           .map(function (x) { return x.row; });
+        allRows = rows;
         renderDriftTable(rows);
         showDriftTable();
+        applyFilter();
+        vfUI.asOf('drift-asof', rows.map(function (r) { return r.Date; }));
+        document.getElementById('drift-search').addEventListener('input', applyFilter);
+        document.getElementById('drift-more').addEventListener('click', function () { showAll = !showAll; applyFilter(); });
       })
       .catch(function (err) {
         showDriftStatus(vfUI.message('error', 'drift data'));
