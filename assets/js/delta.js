@@ -6,10 +6,15 @@
   var SERIES_COLORS = ['#8B5CF6', '#B42318', '#059669', '#D97706', '#0E7490', '#6D28D9'];
   var NON_SERIES = { '': 1, 'Delta': 1, 'forecast': 1 };
 
+  var PAGE = 10;
+  var BARS_PER_DAY = 7; // hourly bars, 09:00-15:00
+
   var entries = [];
   var fileCache = {};
   var charts = [];
   var lastRender = null;
+  var selectedFile = '';
+  var shown = PAGE;
 
   // Quote-aware split so a quoted field holding commas stays intact.
   function splitLine(line) {
@@ -49,40 +54,115 @@
     el.style.display = msg ? 'block' : 'none';
   }
 
-  function relationLabel(e) {
-    var meta = [];
-    if (e.Strength) meta.push('Strength ' + formatDetail(e.Strength) + ' of 4');
-    if (e.fundamentals === '1') meta.push('w fundm');
-    return e.Basic_ticker.split('|').join(' | ') + (meta.length ? '  ·  ' + meta.join(' · ') : '');
-  }
+  function strengthOf(e) { return parseFloat(e.Strength) || 0; }
+  function absDelta(e) { var v = parseFloat(e.delta_last); return isNaN(v) ? -1 : Math.abs(v); }
+  function isStable(e) { return !e.last_status || e.last_status === 'ok'; }
 
   function populateTickers() {
     var sel = document.getElementById('delta-ticker');
-    var seen = {}; var tickers = []; var best = {};
-    entries.forEach(function (e) {
-      if (!seen[e.Ticker]) { seen[e.Ticker] = 1; tickers.push(e.Ticker); }
-      best[e.Ticker] = Math.max(best[e.Ticker] || 0, parseFloat(e.Strength) || 0);
-    });
-    // Tickers with a strength 4 relation first, then strength 3, then the rest; manifest order within each group.
-    function rank(t) { return best[t] >= 4 ? 0 : best[t] >= 3 ? 1 : 2; }
-    tickers = tickers.map(function (t, i) { return [t, i]; })
-      .sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; })
-      .map(function (x) { return x[0]; });
-    sel.innerHTML = tickers.map(function (t) { return '<option value="' + escapeHTML(t) + '">' + escapeHTML(t) + '</option>'; }).join('');
+    var counts = {};
+    entries.forEach(function (e) { counts[e.Ticker] = (counts[e.Ticker] || 0) + 1; });
+    var tickers = Object.keys(counts).sort();
+    sel.innerHTML = '<option value="">All tickers</option>' + tickers.map(function (t) {
+      return '<option value="' + escapeHTML(t) + '">' + escapeHTML(t) + ' (' + counts[t] + ')</option>';
+    }).join('');
   }
 
-  function populateRelations() {
+  // Strength first, then the largest spread (as the intro text describes); newest first after that.
+  function rankCompare(a, b) {
+    return strengthOf(b) - strengthOf(a) || absDelta(b) - absDelta(a) ||
+      (a.Ticker < b.Ticker ? -1 : a.Ticker > b.Ticker ? 1 : 0) || (a.Date < b.Date ? 1 : a.Date > b.Date ? -1 : 0);
+  }
+
+  function filtered() {
     var ticker = document.getElementById('delta-ticker').value;
-    var sel = document.getElementById('delta-relation');
-    var list = entries.filter(function (e) { return e.Ticker === ticker; });
-    // Group by basket, newest first within a basket.
-    list.sort(function (a, b) {
-      if (a.Basic_ticker !== b.Basic_ticker) return a.Basic_ticker < b.Basic_ticker ? -1 : 1;
-      return a.Date < b.Date ? 1 : a.Date > b.Date ? -1 : 0;
-    });
-    sel.innerHTML = list.map(function (e) {
-      return '<option value="' + escapeHTML(e.file) + '">' + escapeHTML(relationLabel(e)) + '</option>';
-    }).join('');
+    var minStrength = parseFloat(document.getElementById('delta-strength').value) || 0;
+    var type = document.getElementById('delta-type').value;
+    var hideWeak = document.getElementById('delta-hide-weak').checked;
+    return entries.filter(function (e) {
+      return (!ticker || e.Ticker === ticker) && strengthOf(e) >= minStrength &&
+        (!type || e.Relation === type) && (!hideWeak || isStable(e));
+    }).sort(rankCompare);
+  }
+
+  function formatDelta(v) {
+    var n = parseFloat(v);
+    if (isNaN(n)) return '—';
+    return Math.abs(n) < 1 ? n.toFixed(3) : n.toFixed(2);
+  }
+
+  function halfLifeDays(e) {
+    var bars = parseFloat(e.hl_spread_bars);
+    return isNaN(bars) ? null : bars / BARS_PER_DAY;
+  }
+
+  function formatHalfLife(e) {
+    var d = halfLifeDays(e);
+    if (d === null) return '—';
+    if (d < 1) return '<1 day';
+    if (d >= 250) return '>1 year';
+    return Math.round(d) + (Math.round(d) === 1 ? ' day' : ' days');
+  }
+
+  var STATUS_NAMES = { ok: 'ok', unstable: 'unstable', no_mean_reversion: 'no mean rev.' };
+
+  function strengthDots(e) {
+    var s = Math.max(0, Math.min(4, Math.round(strengthOf(e))));
+    return '<span title="Strength ' + s + ' of 4" style="letter-spacing:2px;color:#6D28D9;white-space:nowrap">' +
+      new Array(s + 1).join('●') + '<span style="color:#DCCEF4">' + new Array(5 - s).join('●') + '</span></span>';
+  }
+
+  function rowHTML(e) {
+    var td = 'padding:10px 8px;border-top:1px solid ' + HAIR + ';vertical-align:baseline';
+    var num = td + ';text-align:right;font-family:' + MONO + ';font-variant-numeric:tabular-nums;white-space:nowrap';
+    var status = e.last_status || 'ok';
+    var bars = parseFloat(e.hl_spread_bars);
+    return '<tr class="vf-delta-row" tabindex="0" aria-selected="' + (e.file === selectedFile) + '" data-file="' + escapeHTML(e.file) + '" data-ticker="' + escapeHTML(e.Ticker) + '">' +
+      '<td style="' + td + ';padding-left:10px;font-family:' + MONO + ';font-weight:600;color:' + INK + '">' + escapeHTML(e.Ticker) + '</td>' +
+      '<td style="' + td + ';color:' + INK + '">' + escapeHTML(e.Basic_ticker.split('|').join(' · ')) + '</td>' +
+      '<td style="' + td + '">' + strengthDots(e) + '</td>' +
+      '<td class="vf-dt-opt" style="' + td + ';color:#5A4272;white-space:nowrap">' + (RELATION_NAMES[e.Relation] || escapeHTML(e.Relation)) +
+        (e.fundamentals === '1' ? ' <span style="color:' + MUTED + '">+ fundm</span>' : '') + '</td>' +
+      '<td style="' + num + ';color:' + INK + '">' + formatDelta(e.delta_last) + '</td>' +
+      '<td class="vf-dt-opt" style="' + num + ';color:#5A4272"' + (isNaN(bars) ? '' : ' title="' + Math.round(bars) + ' hourly bars"') + '>' + formatHalfLife(e) + '</td>' +
+      '<td class="vf-dt-opt2" style="' + td + ';padding-right:4px;font-family:' + MONO + ';font-size:11px;white-space:nowrap;color:' + (status === 'ok' ? MUTED : '#B54708') + '">' +
+        escapeHTML(STATUS_NAMES[status] || status) + '</td>' +
+      '</tr>';
+  }
+
+  // Renders the filtered, ranked list (first `shown` rows) and returns the full filtered list.
+  function renderTable() {
+    var list = filtered();
+    var tbody = document.getElementById('delta-table-tbody');
+    var visible = list.slice(0, shown);
+    tbody.innerHTML = list.length ? visible.map(rowHTML).join('') :
+      '<tr><td colspan="7" style="padding:16px 4px;border-top:1px solid ' + HAIR + ';font-family:' + MONO + ';font-size:12px;color:' + MUTED + '">No relations match these filters.</td></tr>';
+    document.getElementById('delta-count').textContent = list.length ?
+      'Showing ' + visible.length + ' of ' + list.length + (list.length === 1 ? ' relation' : ' relations') : '';
+    var more = document.getElementById('delta-more');
+    more.hidden = list.length <= shown;
+    more.textContent = 'Show ' + Math.min(PAGE, list.length - shown) + ' more';
+    return list;
+  }
+
+  function markSelected() {
+    var rows = document.querySelectorAll('#delta-table-tbody .vf-delta-row');
+    for (var i = 0; i < rows.length; i++) rows[i].setAttribute('aria-selected', String(rows[i].getAttribute('data-file') === selectedFile));
+  }
+
+  function select(file) {
+    if (file === selectedFile) return;
+    selectedFile = file;
+    markSelected();
+    updateHash();
+    loadFile();
+  }
+
+  // After a filter change: keep the current relation if it is still listed, otherwise open the top row.
+  function onFilterChange() {
+    shown = PAGE;
+    var list = renderTable();
+    if (list.length && !list.some(function (e) { return e.file === selectedFile; })) select(list[0].file);
   }
 
   // Splits a column into actual and forecast datasets; the forecast line starts at the last actual point so the two join.
@@ -193,6 +273,8 @@
       ['Relation', RELATION_NAMES[e.Relation] || e.Relation],
       ['Strength', e.Strength === '' || e.Strength === undefined ? e.Strength : formatDetail(e.Strength) + ' of 4'],
       ['Including fundamentals', YES_NO[e.fundamentals] || e.fundamentals],
+      ['Half-life', e.hl_spread_bars ? formatHalfLife(e) : ''],
+      ['Status', STATUS_NAMES[e.last_status] || e.last_status || ''],
       ['Recent earnings', e.Release_date || 'not applicable'],
       ['Updated at', e.Date]
     ].map(function (d) {
@@ -210,11 +292,40 @@
 
   function mainCanvas() { return document.getElementById('delta-chart'); }
 
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function shortDate(label) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(label || '');
+    return m ? (+m[3]) + ' ' + MONTHS[+m[2] - 1] : '';
+  }
+
+  // One-line takeaway: current spread, the forecast about 30 days out, and the half-life.
+  function renderSummary(e, labels, rows) {
+    var el = document.getElementById('delta-summary');
+    if (!el) return;
+    var parts = splitForecast(rows, 'Delta');
+    if (parts.lastActual < 0) { el.textContent = ''; return; }
+    var bits = ['Spread <b>' + formatDelta(parts.actual[parts.lastActual]) + '</b> on ' + shortDate(labels[parts.lastActual])];
+    var start = Date.parse(labels[parts.lastActual].slice(0, 10));
+    var target = -1;
+    for (var i = parts.lastActual + 1; i < rows.length; i++) {
+      if (parts.forecast[i] === null) continue;
+      if (Date.parse(labels[i].slice(0, 10)) - start > 30 * 864e5) break;
+      target = i;
+    }
+    if (target > 0) bits.push('expected <b>' + formatDelta(parts.forecast[target]) + '</b> by ' + shortDate(labels[target]));
+    if (e.hl_spread_bars) bits.push('half-life ' + formatHalfLife(e));
+    if (!isStable(e)) bits.push('<span style="color:#B54708">' + escapeHTML(STATUS_NAMES[e.last_status] || e.last_status) + '</span>');
+    el.innerHTML = bits.join(' · ');
+  }
+
   function renderFile(file, parsed) {
     clearCharts();
     var rows = parsed.rows;
+    var e = currentEntry() || {};
+    document.getElementById('delta-main-title').textContent = 'Delta · ' + e.Ticker + ' vs ' + (e.Basic_ticker || '').split('|').join(' · ');
     if (!rows.length) {
       setStatus('');
+      document.getElementById('delta-summary').textContent = '';
       vfUI.chart(mainCanvas(), 'empty', 'delta data');
       return;
     }
@@ -222,9 +333,7 @@
     var labels = rows.map(function (r) { return (r[parsed.header[0]] || '').slice(0, 16); });
     var seriesKeys = parsed.header.filter(function (h) { return !NON_SERIES[h]; });
     lastRender = { labels: labels, rows: rows, seriesKeys: seriesKeys };
-    var ticker = document.getElementById('delta-ticker').value;
-
-    document.getElementById('delta-main-title').textContent = 'Delta · ' + ticker;
+    renderSummary(e, labels, rows);
     charts.push(makeChart(document.getElementById('delta-chart'), labels, rows, 'Delta', DELTA_COLOR, true, 'Spread'));
 
     var wrap = document.getElementById('delta-series');
@@ -249,7 +358,8 @@
     try { return { ticker: decodeURIComponent(m[1]), stem: decodeURIComponent(m[2]) }; } catch (e) { return null; }
   }
 
-  // Selects the ticker + relation named by the hash. Returns false (leaving the selects alone) if it doesn't match the manifest.
+  // Selects the relation named by the hash, filtering the table to that ticker (all strengths and statuses) so the row
+  // is listed. Returns false (leaving the table alone) if it doesn't match the manifest.
   function applyHash() {
     var want = parseHash();
     if (!want) return false;
@@ -258,16 +368,21 @@
     })[0];
     if (!entry) return false;
     document.getElementById('delta-ticker').value = entry.Ticker;
-    populateRelations();
-    document.getElementById('delta-relation').value = entry.file;
+    document.getElementById('delta-strength').value = '0';
+    document.getElementById('delta-type').value = '';
+    document.getElementById('delta-hide-weak').checked = false;
+    selectedFile = entry.file;
+    var list = filtered();
+    var idx = list.indexOf(entry);
+    shown = Math.max(PAGE, Math.ceil((idx + 1) / PAGE) * PAGE);
+    renderTable();
     return true;
   }
 
   function updateHash() {
-    var ticker = document.getElementById('delta-ticker').value;
-    var file = document.getElementById('delta-relation').value;
-    if (!ticker || !file || !window.history || !window.history.replaceState) return;
-    var hash = '#delta/' + encodeURIComponent(ticker) + '/' + encodeURIComponent(stemOf(file));
+    var e = currentEntry();
+    if (!e || !window.history || !window.history.replaceState) return;
+    var hash = '#delta/' + encodeURIComponent(e.Ticker) + '/' + encodeURIComponent(stemOf(e.file));
     if (window.location.hash !== hash) window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search + hash);
   }
 
@@ -287,7 +402,7 @@
   var SHARE_W = 1200; var SHARE_H = 630; var PAD = 40;
 
   function currentEntry() {
-    var file = document.getElementById('delta-relation').value;
+    var file = selectedFile;
     return entries.filter(function (e) { return e.file === file; })[0] || null;
   }
 
@@ -357,14 +472,14 @@
       title: e.Ticker + ' vs ' + e.Basic_ticker.split('|').join(' | ') + ' — Delta · Volatility Farm',
       imgName: 'volatility-farm-delta-' + stemOf(e.file).replace(/^tracked(post)?_/, '').toLowerCase() + '.png',
       fallback: shareLink(e),
-      stillValid: function () { return document.getElementById('delta-relation').value === file; }
+      stillValid: function () { return selectedFile === file; }
     });
   }
 
   function loadFile() {
     setShareEnabled(false);
     resetShareNote();
-    var file = document.getElementById('delta-relation').value;
+    var file = selectedFile;
     if (!file) return;
     renderDetails(file);
     if (typeof Chart === 'undefined') { clearCharts(); vfUI.chart(mainCanvas(), 'error', 'delta data'); return; }
@@ -375,11 +490,11 @@
       .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.text(); })
       .then(function (text) {
         fileCache[file] = parseCSV(text);
-        if (document.getElementById('delta-relation').value === file) renderFile(file, fileCache[file]);
+        if (selectedFile === file) renderFile(file, fileCache[file]);
       })
       .catch(function (err) {
         console.warn('[delta] failed to load ' + file + ':', err);
-        if (document.getElementById('delta-relation').value !== file) return;
+        if (selectedFile !== file) return;
         clearCharts();
         vfUI.chart(mainCanvas(), 'error', 'delta data');
       });
@@ -400,9 +515,26 @@
         }
         setStatus('');
         populateTickers();
-        if (!applyHash()) populateRelations();
-        document.getElementById('delta-ticker').addEventListener('change', function () { populateRelations(); updateHash(); loadFile(); });
-        document.getElementById('delta-relation').addEventListener('change', function () { updateHash(); loadFile(); });
+        if (!applyHash()) {
+          var list = renderTable();
+          selectedFile = list.length ? list[0].file : '';
+          markSelected();
+        }
+        ['delta-ticker', 'delta-strength', 'delta-type', 'delta-hide-weak'].forEach(function (id) {
+          document.getElementById(id).addEventListener('change', onFilterChange);
+        });
+        var tbody = document.getElementById('delta-table-tbody');
+        tbody.addEventListener('click', function (ev) {
+          var row = ev.target.closest('.vf-delta-row');
+          if (row) select(row.getAttribute('data-file'));
+        });
+        tbody.addEventListener('keydown', function (ev) {
+          var row = ev.target.closest('.vf-delta-row');
+          if (!row || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          ev.preventDefault();
+          select(row.getAttribute('data-file'));
+        });
+        document.getElementById('delta-more').addEventListener('click', function () { shown += PAGE; renderTable(); });
         document.getElementById('delta-share').addEventListener('click', shareCurrent);
         window.addEventListener('hashchange', function () {
           if (applyHash()) { loadFile(); scrollToSection(); }

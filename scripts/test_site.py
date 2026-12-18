@@ -903,7 +903,7 @@ def test_report_masthead_iframe(page, base_url, manifest):
 def test_delta_deep_links(page, base_url):
     """#delta/<TICKER>/<FILE-STEM> selects that ticker + relation and
     scrolls to the Delta section; unknown targets fall back to defaults
-    silently; changing the dropdowns rewrites the hash without adding
+    silently; clicking another table row rewrites the hash without adding
     history entries; a pasted hash (hashchange) re-selects."""
     import csv
     passed = True
@@ -924,8 +924,9 @@ def test_delta_deep_links(page, base_url):
         return page.evaluate("""() => {
             var h = document.getElementById('site-header');
             var el = document.getElementById('delta-controls');
-            return { ticker: document.getElementById('delta-ticker').value,
-                     file: document.getElementById('delta-relation').value,
+            var sel = document.querySelector('#delta-table-tbody tr[aria-selected="true"]');
+            return { ticker: sel ? sel.getAttribute('data-ticker') : '',
+                     file: sel ? sel.getAttribute('data-file') : '',
                      hash: location.hash, hist: history.length,
                      off: el.getBoundingClientRect().top - (h ? h.offsetHeight : 0) };
         }""")
@@ -943,12 +944,12 @@ def test_delta_deep_links(page, base_url):
     else:
         passed = fail(f"{hash_} left the Delta section {st['off']:.0f}px from the header")
 
-    # Changing the relation rewrites the hash via replaceState (no new history entry, no scroll jump).
-    options = page.eval_on_selector_all("#delta-relation option", "els => els.map(e => e.value)")
+    # Clicking another row rewrites the hash via replaceState (no new history entry, no scroll jump).
+    options = page.eval_on_selector_all("#delta-table-tbody tr[data-file]", "els => els.map(e => e.getAttribute('data-file'))")
     alt = next((o for o in options if o != target["file"]), None)
     if alt:
         before = state()
-        page.select_option("#delta-relation", alt)
+        page.click(f'#delta-table-tbody tr[data-file="{alt}"] td:nth-child(2)')
         page.wait_for_timeout(500)
         after = state()
         exp = f"#delta/{target['Ticker']}/{alt[:-4]}"
