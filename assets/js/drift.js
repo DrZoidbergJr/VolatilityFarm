@@ -80,7 +80,7 @@
     return ';background:rgba(' + (n > 0 ? '5,150,105' : '220,38,38') + ',' + a.toFixed(3) + ')';
   }
 
-  // Gap outlook (reports/drag_estimates_probabilities.csv): once a release gaps the open, the chance that the move
+  // Impact outlook (reports/drag_estimates_probabilities.csv): once a release moves the price sharply, the chance that the move
   // continues, stays range-bound or reverses. Shown as cards above the table, and as a chip with a pop-up on any
   // table row with the same ticker and date.
   var OUTCOMES = [
@@ -100,7 +100,7 @@
     return OUTCOMES.filter(function (o) { return o.key === key; })[0] || null;
   }
 
-  // Colour by the price direction the outcome implies: continuing an up gap is up (green), reversing it is down (red).
+  // Colour by the price direction the outcome implies: continuing an up impact is up (green), reversing it is down (red).
   function outcomeColor(key, gap) {
     if (key === 'range') return '#7A6191';
     var up = gap === 'Up';
@@ -125,7 +125,7 @@
 
   function gapText(p) {
     var n = parseFloat(p['Close 30m %']);
-    return (p.Gap === 'Up' ? '▲ Gap up' : '▼ Gap down') + (isNaN(n) ? '' : ' · ' + (n > 0 ? '+' : '') + n.toFixed(1) + '% at 30 min');
+    return (p.Gap === 'Up' ? '▲ Impact up' : '▼ Impact down') + (isNaN(n) ? '' : ' · ' + (n > 0 ? '+' : '') + n.toFixed(1) + '% at 30 min');
   }
 
   function outcomeRows(p) {
@@ -235,7 +235,7 @@
     if (p) {
       var best = outcome(p);
       var n = best ? pct(p[best.col]) : '';
-      inner = '<button type="button" class="vf-gap-chip" data-k="' + esc(k) + '" aria-label="' + esc(row.Ticker) + ' after the gap: most likely ' +
+      inner = '<button type="button" class="vf-gap-chip" data-k="' + esc(k) + '" aria-label="' + esc(row.Ticker) + ' after the impact: most likely ' +
         (best ? best.label.toLowerCase() + ' ' + n : 'unknown') + '" style="' + MONO + ';font-size:11px;font-weight:600;cursor:help;border:1px solid #DCCEF4;' +
         'border-radius:3px;padding:3px 7px;background:#fff;color:' + (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' +
         (best ? best.label + ' ' + n : '—') + '</button>';
@@ -281,11 +281,11 @@
       'font-family:\'IBM Plex Mono\',monospace;font-size:9px;letter-spacing:0.03em;text-transform:uppercase;' +
       'color:#6D28D9;white-space:nowrap';
 
-    // The "After gap" column only appears when some row has gap probabilities (same ticker and date).
+    // The "After impact" column only appears when some row has impact probabilities (same ticker and date).
     var hasGap = rows.some(function (r) { return probByKey[r.Ticker + '|' + r.Date]; });
     var groupHtml = '<th rowspan="2" class="vf-sticky1" style="' + groupThStyle + ';background:#fff">' + DATE_COL.label + '</th>' +
       '<th rowspan="2" class="vf-sticky2" style="' + groupThStyle + ';background:#fff">' + TICKER_COL.label + '</th>' +
-      (hasGap ? '<th rowspan="2" class="vf-gap-td" style="' + groupThStyle + ';border-left:1px solid #EAE2F6" title="Most likely move after the opening gap; hover or tap for the probabilities">After gap</th>' : '');
+      (hasGap ? '<th rowspan="2" class="vf-gap-td" style="' + groupThStyle + ';border-left:1px solid #EAE2F6" title="Most likely move after the release impact; hover or tap for the probabilities">After impact</th>' : '');
     var subHtml = '';
     for (var g = 0; g < GROUPS.length; g++) {
       var grp = GROUPS[g];
@@ -356,7 +356,7 @@
   function loadDrift() {
     if (!document.getElementById('drift-table')) return;
     showDriftStatus(vfUI.message('loading', 'drift data'));
-    // Gap probabilities are optional: if the file is missing the cards stay hidden and the table renders as before.
+    // Impact probabilities are optional: if the file is missing the cards stay hidden and the table renders as before.
     var probsReady = fetch('reports/drag_estimates_probabilities.csv')
       .then(function (res) { return res.ok ? res.text() : ''; })
       .then(function (text) {
@@ -365,7 +365,7 @@
         rows.forEach(function (p) { probByKey[p.Ticker + '|' + p.Date] = p; });
         renderGapCards(rows);
       })
-      .catch(function (err) { console.warn('[drift] gap probabilities unavailable:', err); });
+      .catch(function (err) { console.warn('[drift] impact probabilities unavailable:', err); });
     fetch('reports/drag_estimates.csv')
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
