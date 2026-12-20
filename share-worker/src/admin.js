@@ -24,6 +24,12 @@ function b64url(bytes) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+// Delivered links must point at the site itself: https, volatilityfarm.com or www., no login part or custom port.
+const SITE_HOSTS = ['volatilityfarm.com', 'www.volatilityfarm.com'];
+function siteLink(u) {
+  return u.protocol === 'https:' && SITE_HOSTS.includes(u.hostname) && !u.username && !u.password && !u.port;
+}
+
 function configured(env) { return !!(env.ADMIN_PASSWORD && env.ADMIN_TOTP_SECRET); }
 
 async function sessionKey(env) {
@@ -198,7 +204,7 @@ select.field,input.field{min-height:34px;padding:6px 8px}
 <tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No requests match.</div></div>
 <p class="sub" style="margin-top:12px">A request is covered once every ticker has a report dated on or after the day it came in. Ticker colours: <span class="chip c-after">new report</span>
 <span class="chip c-before">earlier report only</span> <span class="chip c-none">no report</span>. Status, delivered URL and notes save as you change them;
-pasting a delivered URL also marks a new or accepted request as delivered.</p>
+delivered URLs must be volatilityfarm.com links, and pasting one also marks a new or accepted request as delivered.</p>
 </main>
 <script type="application/json" id="data">${data}</script>
 <script nonce="${nonce}">
@@ -290,11 +296,16 @@ pasting a delivered URL also marks a new or accepted request as delivered.</p>
       });
       td.appendChild(sel); tr.appendChild(td);
       td = el('td');
-      var link = el('input', { class: 'field', type: 'url', maxlength: '1000', placeholder: 'https://…', 'aria-label': 'Delivered URL for ' + r.id, style: 'min-width:200px' });
+      var link = el('input', { class: 'field', type: 'url', maxlength: '1000', placeholder: 'https://volatilityfarm.com/…', 'aria-label': 'Delivered URL for ' + r.id, style: 'min-width:220px' });
       link.value = r.delivered_url || '';
       var open = el('a', { class: 'sub', target: '_blank', rel: 'noopener noreferrer' }, 'Open link');
       // No backslashes in this script: it lives in a template literal, which would drop them.
-      function isLink(v) { v = String(v || ''); return (v.indexOf('https://') === 0 || v.indexOf('http://') === 0) && v.indexOf(' ') === -1; }
+      // Same rule as siteLink() on the server.
+      function isLink(v) {
+        var u;
+        try { u = new URL(String(v || '')); } catch (e) { return false; }
+        return u.protocol === 'https:' && (u.hostname === 'volatilityfarm.com' || u.hostname === 'www.volatilityfarm.com') && !u.username && !u.password && !u.port;
+      }
       function showOpen() {
         var ok = isLink(r.delivered_url);
         open.hidden = !ok;
@@ -303,7 +314,7 @@ pasting a delivered URL also marks a new or accepted request as delivered.</p>
       showOpen();
       link.addEventListener('change', function () {
         var v = link.value.trim();
-        if (v && !isLink(v)) { link.style.borderColor = '#B42318'; alert('Paste a full link starting with https://'); return; }
+        if (v && !isLink(v)) { link.style.borderColor = '#B42318'; alert('Only links to https://volatilityfarm.com can be saved.'); return; }
         var body = { id: r.id, delivered_url: v };
         // A delivered link on a request still in progress means it's done.
         if (v && (r.status === 'new' || r.status === 'accepted')) body.status = 'delivered';
@@ -412,7 +423,7 @@ export async function handleAdmin(request, env, url) {
       const raw = String(body.delivered_url || '').trim();
       if (raw) {
         try { link = new URL(raw); } catch (e) { return apiJson({ error: 'That is not a valid URL.' }, 400); }
-        if (!/^https?:$/.test(link.protocol) || raw.length > 1000) return apiJson({ error: 'Use an http(s) link.' }, 400);
+        if (!siteLink(link) || raw.length > 1000) return apiJson({ error: 'Only https://volatilityfarm.com links can be saved.' }, 400);
       }
     }
     if (body.status !== undefined) {
