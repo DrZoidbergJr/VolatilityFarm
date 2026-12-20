@@ -307,7 +307,7 @@ def test_calendar(page, base_url):
 
     def get_cells(idx):
         if idx not in row_cell_cache:
-            row_cell_cache[idx] = tbody_rows[idx].query_selector_all("td")
+            row_cell_cache[idx] = tbody_rows[idx].query_selector_all("td:not(.vf-gap-td)")  # skip the optional After gap column
         return row_cell_cache[idx]
 
     mismatches = []
@@ -402,7 +402,7 @@ def test_drift(page, base_url):
 
     def get_cells(idx):
         if idx not in row_cell_cache:
-            row_cell_cache[idx] = tbody_rows[idx].query_selector_all("td")
+            row_cell_cache[idx] = tbody_rows[idx].query_selector_all("td:not(.vf-gap-td)")  # skip the optional After gap column
         return row_cell_cache[idx]
 
     mismatches = []
@@ -493,6 +493,44 @@ def _fetch_csv_rows(base_url, path):
         cells = [c.strip() for c in line.split(",")]
         rows.append({header[i]: (cells[i] if i < len(cells) else "") for i in range(len(header))})
     return header, rows
+
+
+def test_gap_outlook(page, base_url):
+    """Drift's "After the opening gap" cards: one per row of
+    drag_estimates_probabilities.csv, each naming the row's Most likely outcome
+    and its three probabilities."""
+    import csv
+    import io
+    import urllib.request
+    passed = True
+    try:
+        with urllib.request.urlopen(f"{base_url}/reports/drag_estimates_probabilities.csv", timeout=10) as resp:
+            rows = [r for r in csv.DictReader(io.StringIO(resp.read().decode("utf-8"))) if r.get("Ticker") and r.get("Date")]
+    except Exception as err:
+        ok(f"no gap probabilities file ({err}); cards stay hidden")
+        return True
+    labels = {"continuation": "Continuation", "range": "Range bound", "reversal": "Reversal"}
+    page.goto(f"{base_url}/index.html#drift", wait_until="load", timeout=20000)
+    try:
+        page.wait_for_selector("#drift-gap-cards .vf-gap-card", timeout=10000)
+    except Exception as err:
+        return fail(f"gap cards did not render: {err}")
+    cards = page.eval_on_selector_all("#drift-gap-cards .vf-gap-card", "cs => cs.map(c => [c.dataset.ticker, c.innerText])")
+    if sorted(t for t, _ in cards) == sorted(r["Ticker"] for r in rows):
+        ok(f"one gap card per probabilities row ({len(cards)})")
+    else:
+        passed = fail(f"gap cards {[t for t, _ in cards]} vs CSV {[r['Ticker'] for r in rows]}")
+    text = dict(cards)
+    for r in rows:
+        body = text.get(r["Ticker"], "")
+        want = ["Most likely: " + labels.get(r["Most likely"].lower(), "?")] + [
+            "%d%%" % round(float(r[k]) * 100) for k in ("P continuation", "P range", "P reversal")]
+        missing = [w for w in want if w not in body]
+        if missing:
+            passed = fail(f"{r['Ticker']} card is missing {missing}")
+    if passed:
+        ok("each card shows its Most likely outcome and three probabilities")
+    return passed
 
 
 def test_csv_data_coverage(page, base_url):
@@ -1124,6 +1162,8 @@ def main():
         overall_ok &= test_calendar(page, base_url)
         print("\n--- Drift ---")
         overall_ok &= test_drift(page, base_url)
+        print("\n--- Drift gap outlook ---")
+        overall_ok &= test_gap_outlook(page, base_url)
         print("\n--- CSV data coverage (Regimes, Breath, Drivers, Performance) ---")
         overall_ok &= test_csv_data_coverage(page, base_url)
         print("\n--- Report deep links (#reports/<slug>.htm) ---")

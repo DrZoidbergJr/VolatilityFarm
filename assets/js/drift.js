@@ -80,6 +80,170 @@
     return ';background:rgba(' + (n > 0 ? '5,150,105' : '220,38,38') + ',' + a.toFixed(3) + ')';
   }
 
+  // Gap outlook (reports/drag_estimates_probabilities.csv): once a release gaps the open, the chance that the move
+  // continues, stays range-bound or reverses. Shown as cards above the table, and as a chip with a pop-up on any
+  // table row with the same ticker and date.
+  var OUTCOMES = [
+    { key: 'continuation', col: 'P continuation', label: 'Continuation', long: 'Probability of continuation' },
+    { key: 'range', col: 'P range', label: 'Range bound', long: 'Probability of range bound' },
+    { key: 'reversal', col: 'P reversal', label: 'Reversal', long: 'Probability of reversal' }
+  ];
+  var MONO = "font-family:'IBM Plex Mono',monospace";
+  var probByKey = {};   // 'TICKER|YYYY-MM-DD' -> probabilities row
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function outcome(p) {
+    var key = String(p['Most likely'] || '').toLowerCase();
+    return OUTCOMES.filter(function (o) { return o.key === key; })[0] || null;
+  }
+
+  // Colour by the price direction the outcome implies: continuing an up gap is up (green), reversing it is down (red).
+  function outcomeColor(key, gap) {
+    if (key === 'range') return '#7A6191';
+    var up = gap === 'Up';
+    return (key === 'continuation' ? up : !up) ? '#047857' : '#B42318';
+  }
+
+  function pct(v) {
+    var n = parseFloat(v);
+    return isNaN(n) ? '—' : Math.round(n * 100) + '%';
+  }
+
+  function money(v) {
+    var n = parseFloat(v);
+    return isNaN(n) ? '—' : '$' + n.toFixed(2);
+  }
+
+  function levelsText(p) {
+    var up = p.Gap === 'Up';
+    return 'Continuation ' + (up ? 'above ' : 'below ') + money(p['Continuation level']) +
+      ' · reversal ' + (up ? 'below ' : 'above ') + money(p['Reversal level']);
+  }
+
+  function gapText(p) {
+    var n = parseFloat(p['Close 30m %']);
+    return (p.Gap === 'Up' ? '▲ Gap up' : '▼ Gap down') + (isNaN(n) ? '' : ' · ' + (n > 0 ? '+' : '') + n.toFixed(1) + '% at 30 min');
+  }
+
+  function outcomeRows(p) {
+    var best = outcome(p);
+    return OUTCOMES.map(function (o) {
+      var n = parseFloat(p[o.col]);
+      var w = isNaN(n) ? 0 : Math.max(0, Math.min(1, n)) * 100;
+      var on = best && best.key === o.key;
+      return '<div style="display:grid;grid-template-columns:92px minmax(0,1fr) 36px;align-items:center;gap:8px;font-size:12px;' +
+        'color:' + (on ? '#2B1240' : '#5A4272') + (on ? ';font-weight:600' : '') + '">' +
+        '<span>' + o.label + '</span>' +
+        '<span style="height:6px;background:#F1EBFA;border-radius:3px;overflow:hidden"><span style="display:block;height:100%;width:' +
+        w.toFixed(1) + '%;background:' + outcomeColor(o.key, p.Gap) + (on ? '' : ';opacity:.55') + '"></span></span>' +
+        '<span style="' + MONO + ';text-align:right">' + pct(p[o.col]) + '</span></div>';
+    }).join('');
+  }
+
+  function renderGapCards(rows) {
+    var wrap = document.getElementById('drift-gap');
+    var cards = document.getElementById('drift-gap-cards');
+    if (!wrap || !cards) return;
+    if (!rows.length) { wrap.hidden = true; return; }
+    cards.innerHTML = rows.map(function (p) {
+      var best = outcome(p);
+      return '<div class="vf-gap-card" data-ticker="' + esc(p.Ticker) + '" style="border:1px solid #EAE2F6;border-radius:4px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:6px">' +
+        '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
+        '<span style="' + MONO + ';font-weight:600;font-size:15px;color:#2B1240">' + esc(p.Ticker) + '</span>' +
+        '<span style="' + MONO + ';font-size:11px;color:' + (p.Gap === 'Up' ? '#047857' : '#B42318') + '" title="Close 30 minutes after the open, against the previous close">' + gapText(p) + '</span></div>' +
+        '<div style="font-size:13px;color:#453059;margin-bottom:4px">Most likely: <b style="font-weight:700;color:' +
+        (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' + (best ? best.label : '—') + '</b></div>' +
+        outcomeRows(p) +
+        '<div style="' + MONO + ';font-size:10.5px;line-height:1.5;color:#7A6191;margin-top:6px">' + levelsText(p) + '</div>' +
+        '</div>';
+    }).join('');
+    var released = rows.map(function (p) { return p.Date; }).sort().pop();
+    var model = rows.map(function (p) { return p.Model; }).sort().pop();
+    document.getElementById('drift-gap-meta').textContent = 'Releases on ' + vfUI.day(released, true) + (model ? ' · model run ' + vfUI.day(model, true) : '');
+    wrap.hidden = false;
+  }
+
+  // One pop-up for every table chip: hover or focus shows it, a tap toggles it (touch has no hover).
+  var pop = null;
+  var popFor = null;
+  function showPop(btn) {
+    var p = probByKey[btn.getAttribute('data-k')];
+    if (!p) return;
+    if (!pop) {
+      pop = document.createElement('div');
+      pop.id = 'drift-gap-pop';
+      pop.setAttribute('role', 'tooltip');
+      pop.style.cssText = 'position:fixed;z-index:30;width:260px;max-width:calc(100vw - 24px);background:#fff;border:1px solid #DCCEF4;' +
+        'border-radius:4px;box-shadow:0 12px 32px rgba(43,18,64,.18);padding:12px 14px;display:none;flex-direction:column;gap:6px;color:#2B1240';
+      document.body.appendChild(pop);
+    }
+    var best = outcome(p);
+    pop.innerHTML = '<div style="font-size:13px">Most likely: <b style="color:' + (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' + (best ? best.label : '—') + '</b></div>' +
+      OUTCOMES.map(function (o) {
+        return '<div style="display:flex;justify-content:space-between;gap:12px;font-size:12px"><span>' + o.long + '</span><span style="' + MONO + '">' + pct(p[o.col]) + '</span></div>';
+      }).join('') +
+      '<div style="' + MONO + ';font-size:10.5px;color:#7A6191;margin-top:2px">' + gapText(p) + '<br>' + levelsText(p) + '</div>';
+    pop.style.display = 'flex';
+    btn.setAttribute('aria-describedby', 'drift-gap-pop');
+    if (popFor !== btn) openedAt = Date.now();
+    popFor = btn;
+    placePop();
+  }
+  var openedAt = 0;
+
+  // Below the chip (above it near the bottom of the screen); follows it while the page or table scrolls, and closes
+  // once the chip is off screen.
+  function placePop() {
+    if (!popFor) return;
+    var r = popFor.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) { hidePop(); return; }
+    var left = Math.min(Math.max(12, r.left), window.innerWidth - pop.offsetWidth - 12);
+    var top = r.bottom + 6;
+    if (top + pop.offsetHeight > window.innerHeight - 8) top = Math.max(8, r.top - pop.offsetHeight - 6);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+  function hidePop() {
+    if (pop) pop.style.display = 'none';
+    if (popFor) popFor.removeAttribute('aria-describedby');
+    popFor = null;
+  }
+  function bindPop(tbody) {
+    tbody.addEventListener('mouseover', function (e) { var b = e.target.closest('.vf-gap-chip'); if (b) showPop(b); });
+    tbody.addEventListener('mouseout', function (e) { var b = e.target.closest('.vf-gap-chip'); if (b && !b.contains(e.relatedTarget)) hidePop(); });
+    tbody.addEventListener('focusin', function (e) { var b = e.target.closest('.vf-gap-chip'); if (b) showPop(b); });
+    tbody.addEventListener('focusout', hidePop);
+    tbody.addEventListener('click', function (e) {
+      var b = e.target.closest('.vf-gap-chip');
+      if (!b) return;
+      // A tap fires focus (or mouseover) first, which already opened it; only a later tap closes it.
+      if (popFor === b && Date.now() - openedAt > 400) hidePop(); else showPop(b);
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hidePop(); });
+    window.addEventListener('scroll', placePop, { passive: true });
+    window.addEventListener('resize', placePop);
+    document.getElementById('drift-table-wrap').addEventListener('scroll', placePop, { passive: true });
+  }
+
+  function gapCell(row, rowBg) {
+    var k = row.Ticker + '|' + row.Date;
+    var p = probByKey[k];
+    var inner = '—';
+    if (p) {
+      var best = outcome(p);
+      var n = best ? pct(p[best.col]) : '';
+      inner = '<button type="button" class="vf-gap-chip" data-k="' + esc(k) + '" aria-label="' + esc(row.Ticker) + ' after the gap: most likely ' +
+        (best ? best.label.toLowerCase() + ' ' + n : 'unknown') + '" style="' + MONO + ';font-size:11px;font-weight:600;cursor:help;border:1px solid #DCCEF4;' +
+        'border-radius:3px;padding:3px 7px;background:#fff;color:' + (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' +
+        (best ? best.label + ' ' + n : '—') + '</button>';
+    }
+    return '<td class="vf-gap-td" style="text-align:center;padding:4px 6px;border-bottom:1px solid #EAE2F6;border-left:1px solid #EAE2F6;' +
+      'white-space:nowrap;font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:#7A6191' + (rowBg ? ';background:' + rowBg : '') + '">' + inner + '</td>';
+  }
+
   var allRows = [];
   var showAll = false;
 
@@ -117,8 +281,11 @@
       'font-family:\'IBM Plex Mono\',monospace;font-size:9px;letter-spacing:0.03em;text-transform:uppercase;' +
       'color:#6D28D9;white-space:nowrap';
 
+    // The "After gap" column only appears when some row has gap probabilities (same ticker and date).
+    var hasGap = rows.some(function (r) { return probByKey[r.Ticker + '|' + r.Date]; });
     var groupHtml = '<th rowspan="2" class="vf-sticky1" style="' + groupThStyle + ';background:#fff">' + DATE_COL.label + '</th>' +
-      '<th rowspan="2" class="vf-sticky2" style="' + groupThStyle + ';background:#fff">' + TICKER_COL.label + '</th>';
+      '<th rowspan="2" class="vf-sticky2" style="' + groupThStyle + ';background:#fff">' + TICKER_COL.label + '</th>' +
+      (hasGap ? '<th rowspan="2" class="vf-gap-td" style="' + groupThStyle + ';border-left:1px solid #EAE2F6" title="Most likely move after the opening gap; hover or tap for the probabilities">After gap</th>' : '');
     var subHtml = '';
     for (var g = 0; g < GROUPS.length; g++) {
       var grp = GROUPS[g];
@@ -165,6 +332,7 @@
         bodyHtml += '<td' + sticky + ' style="text-align:center;padding:6px 4px;border-bottom:1px solid #EAE2F6;' +
           'font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:' + ink + ';white-space:nowrap' + tdBorder + cellBg + '">' +
           cellText + '</td>';
+        if (c === 1 && hasGap) bodyHtml += gapCell(rows[r], rowBg);
       }
       bodyHtml += '</tr>';
     }
@@ -188,11 +356,22 @@
   function loadDrift() {
     if (!document.getElementById('drift-table')) return;
     showDriftStatus(vfUI.message('loading', 'drift data'));
+    // Gap probabilities are optional: if the file is missing the cards stay hidden and the table renders as before.
+    var probsReady = fetch('reports/drag_estimates_probabilities.csv')
+      .then(function (res) { return res.ok ? res.text() : ''; })
+      .then(function (text) {
+        var rows = parseCSV(text).filter(function (p) { return p.Ticker && p.Date; })
+          .sort(function (a, b) { return a.Date < b.Date ? 1 : a.Date > b.Date ? -1 : a.Ticker < b.Ticker ? -1 : 1; });
+        rows.forEach(function (p) { probByKey[p.Ticker + '|' + p.Date] = p; });
+        renderGapCards(rows);
+      })
+      .catch(function (err) { console.warn('[drift] gap probabilities unavailable:', err); });
     fetch('reports/drag_estimates.csv')
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.text();
       })
+      .then(function (text) { return probsReady.then(function () { return text; }); })
       .then(function (text) {
         var rows = parseCSV(text);
         if (rows.length === 0) {
@@ -207,6 +386,7 @@
           .map(function (x) { return x.row; });
         allRows = rows;
         renderDriftTable(rows);
+        bindPop(document.getElementById('drift-tbody'));
         showDriftTable();
         applyFilter();
         vfUI.asOf('drift-asof', rows.map(function (r) { return r.Date; }));
