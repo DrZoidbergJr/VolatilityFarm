@@ -1,15 +1,16 @@
 // Desk back office for "Request report" submissions.
 //
-// GET  /admin               login form, or the requests dashboard once signed in
-// POST /admin/login         form field `password`, checked against the ADMIN_PASSWORD secret (throttled per IP)
-// POST /admin/logout
-// POST /admin/api/update    JSON { id, status?, notes? }
-// POST /admin/api/delete    JSON { id }
-// GET  /admin/requests.csv  every request, for a spreadsheet
+// GET  /ukis               login form, or the requests dashboard once signed in
+// POST /ukis/login         form fields `password` (ADMIN_PASSWORD secret) and `code`, a 6-digit authenticator code
+//                          (TOTP, RFC 6238, from the ADMIN_TOTP_SECRET secret); throttled per IP
+// POST /ukis/logout
+// POST /ukis/api/update    JSON { id, status?, notes? }
+// POST /ukis/api/delete    JSON { id }
+// GET  /ukis/requests.csv  every request, for a spreadsheet
 //
-// The session is an HMAC-signed expiry in an HttpOnly, SameSite=Strict cookie; the signing key is derived from
-// ADMIN_PASSWORD, so changing the password signs everyone out. API calls also need the X-VF-Admin header, which a
-// cross-site form cannot send.
+// The session is an HMAC-signed expiry in an HttpOnly, SameSite=Strict cookie; the signing key is derived from both
+// secrets, so changing either signs everyone out. Each authenticator code works once (admin_state.totp_step).
+// API calls also need the X-VF-Admin header, which a cross-site form cannot send.
 
 const COOKIE = 'vf_admin';
 const SESSION_DAYS = 14;
@@ -23,9 +24,57 @@ function b64url(bytes) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+function configured(env) { return !!(env.ADMIN_PASSWORD && env.ADMIN_TOTP_SECRET); }
+
 async function sessionKey(env) {
-  const raw = await crypto.subtle.digest('SHA-256', enc.encode('vf-admin-session|' + env.ADMIN_PASSWORD));
+  const raw = await crypto.subtle.digest('SHA-256', enc.encode('vf-admin-session|' + env.ADMIN_PASSWORD + '|' + env.ADMIN_TOTP_SECRET));
   return crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+}
+
+function base32(s) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const clean = String(s).toUpperCase().replace(/[\s=]/g, '');
+  const out = [];
+  let bits = 0, value = 0;
+  for (const ch of clean) {
+    const i = alphabet.indexOf(ch);
+    if (i === -1) throw new Error('bad base32');
+    value = (value << 5) | i; bits += 5;
+    if (bits >= 8) { out.push((value >>> (bits - 8)) & 255); bits -= 8; }
+  }
+  return new Uint8Array(out);
+}
+
+async function totpAt(key, step) {
+  const msg = new Uint8Array(8);
+  let n = step;
+  for (let i = 7; i >= 0; i--) { msg[i] = n & 255; n = Math.floor(n / 256); }
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg));
+  const o = h[19] & 15;
+  const bin = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(bin % 1000000).padStart(6, '0');
+}
+
+// The 30-second time step the code belongs to (allowing one step of clock drift either way), or null.
+async function totpStep(secret, code) {
+  if (!/^\d{6}$/.test(code)) return null;
+  let raw;
+  try { raw = base32(secret); } catch (e) { console.error('[admin] ADMIN_TOTP_SECRET is not valid base32'); return null; }
+  const key = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+  const now = Math.floor(Date.now() / 30000);
+  let found = null;
+  for (const step of [now - 1, now, now + 1]) {
+    if ((await sameBytes(code, await totpAt(key, step))) && found === null) found = step;
+  }
+  return found;
+}
+
+// Records `step` as used; false if it, or a later step, was already used (a replayed or older code).
+async function claimStep(env, step) {
+  const res = await env.REQUESTS.prepare(
+    "INSERT INTO admin_state (key, value) VALUES ('totp_step', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE ?1 > admin_state.value"
+  ).bind(step).run();
+  return res.meta.changes === 1;
 }
 
 async function sign(env, exp) {
@@ -38,7 +87,7 @@ async function sameBytes(a, b) {
 }
 
 async function signedIn(request, env) {
-  if (!env.ADMIN_PASSWORD) return false;
+  if (!configured(env)) return false;
   const m = new RegExp('(?:^|;\\s*)' + COOKIE + '=(\\d+)\\.([A-Za-z0-9_-]+)').exec(request.headers.get('Cookie') || '');
   if (!m || Number(m[1]) < Date.now()) return false;
   return sameBytes(m[2], await sign(env, m[1]));
@@ -79,12 +128,14 @@ function loginPage(error, configured) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Desk sign-in · Volatility Farm</title><style>${STYLE}
 .box{max-width:360px;margin:12vh auto 0;padding:28px;background:#fff;border:1px solid #EAE2F6;border-radius:4px}</style></head><body>
-<form class="box" method="post" action="/admin/login">
+<form class="box" method="post" action="/ukis/login">
 <div class="k">Volatility Farm desk</div>
 <h1 style="font:700 21px/1.3 Georgia,serif;margin:6px 0 20px">Report requests</h1>
-${configured ? '' : '<p style="color:#B42318">Sign-in is not set up yet: the ADMIN_PASSWORD secret is missing.</p>'}
+${configured ? '' : '<p style="color:#B42318">Sign-in is not set up yet: the ADMIN_PASSWORD or ADMIN_TOTP_SECRET secret is missing.</p>'}
 <label class="k" for="pw" style="display:block;margin-bottom:6px">Password</label>
 <input class="field" id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
+<label class="k" for="code" style="display:block;margin:14px 0 6px">Authenticator code</label>
+<input class="field mono" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" placeholder="123 456" required style="letter-spacing:.2em">
 ${error ? '<p style="color:#B42318;margin:10px 0 0">' + esc(error) + '</p>' : ''}
 <button class="btn primary" type="submit" style="margin-top:16px;width:100%">Sign in</button>
 </form></body></html>`;
@@ -133,8 +184,8 @@ select.field,input.field{min-height:34px;padding:6px 8px}
 .empty{padding:28px;text-align:center;color:#7A6191}
 </style></head><body>
 <header><div><div class="k">Volatility Farm desk</div><div style="font:700 20px/1.3 Georgia,serif">Report requests</div></div>
-<div style="display:flex;gap:8px;align-items:center"><a class="btn" href="/admin/requests.csv">Export CSV</a>
-<form method="post" action="/admin/logout" style="margin:0"><button class="btn" type="submit">Sign out</button></form></div></header>
+<div style="display:flex;gap:8px;align-items:center"><a class="btn" href="/ukis/requests.csv">Export CSV</a>
+<form method="post" action="/ukis/logout" style="margin:0"><button class="btn" type="submit">Sign out</button></form></div></header>
 <main>
 <div class="tiles" id="tiles"></div>
 <div class="bar">
@@ -234,20 +285,20 @@ select.field,input.field{min-height:34px;padding:6px 8px}
       D.statuses.forEach(function (s) { var o = el('option', { value: s }, s[0].toUpperCase() + s.slice(1)); if (s === r.status) o.selected = true; sel.appendChild(o); });
       sel.addEventListener('change', function () {
         var prev = r.status; r.status = sel.value; tr.className = 'st-' + r.status;
-        api('/admin/api/update', { id: r.id, status: r.status }).then(tiles).catch(function () { r.status = prev; sel.value = prev; alert('Could not save the status.'); });
+        api('/ukis/api/update', { id: r.id, status: r.status }).then(tiles).catch(function () { r.status = prev; sel.value = prev; alert('Could not save the status.'); });
       });
       td.appendChild(sel); tr.appendChild(td);
       td = el('td'); var notes = el('input', { class: 'field', type: 'text', maxlength: '500', placeholder: 'Add a note', 'aria-label': 'Notes for ' + r.id, style: 'min-width:180px' });
       notes.value = r.notes || '';
       notes.addEventListener('change', function () {
-        api('/admin/api/update', { id: r.id, notes: notes.value }).then(function () { r.notes = notes.value; notes.style.borderColor = '#047857'; setTimeout(function () { notes.style.borderColor = ''; }, 900); })
+        api('/ukis/api/update', { id: r.id, notes: notes.value }).then(function () { r.notes = notes.value; notes.style.borderColor = '#047857'; setTimeout(function () { notes.style.borderColor = ''; }, 900); })
           .catch(function () { alert('Could not save the note.'); });
       });
       td.appendChild(notes); tr.appendChild(td);
       td = el('td'); var del = el('button', { type: 'button', class: 'x', title: 'Delete this request' }, 'Delete');
       del.addEventListener('click', function () {
         if (!confirm('Delete request ' + r.id + ' (' + x.cov.map(function (c) { return c.ticker; }).join(', ') + ')? This cannot be undone.')) return;
-        api('/admin/api/delete', { id: r.id }).then(function () { rows = rows.filter(function (y) { return y !== x; }); tiles(); render(); })
+        api('/ukis/api/delete', { id: r.id }).then(function () { rows = rows.filter(function (y) { return y !== x; }); tiles(); render(); })
           .catch(function () { alert('Could not delete.'); });
       });
       td.appendChild(del); tr.appendChild(td);
@@ -275,36 +326,40 @@ function csvCell(v) {
 }
 
 export async function handleAdmin(request, env, url) {
-  const path = url.pathname.replace(/\/+$/, '') || '/admin';
+  const path = url.pathname.replace(/\/+$/, '') || '/ukis';
   const secure = url.protocol === 'https:' ? '; Secure' : '';
 
-  if (path === '/admin/login' && request.method === 'POST') {
+  if (path === '/ukis/login' && request.method === 'POST') {
     if (env.ADMIN_LIMITER) {
       const { success } = await env.ADMIN_LIMITER.limit({ key: request.headers.get('CF-Connecting-IP') || 'unknown' });
-      if (!success) return page(loginPage('Too many attempts. Wait a minute and try again.', !!env.ADMIN_PASSWORD), 429);
+      if (!success) return page(loginPage('Too many attempts. Wait a minute and try again.', configured(env)), 429);
     }
     const form = await request.formData();
     const pw = String(form.get('password') || '');
-    if (!env.ADMIN_PASSWORD || !(await sameBytes(pw, env.ADMIN_PASSWORD))) {
-      return page(loginPage('Wrong password.', !!env.ADMIN_PASSWORD), 401);
-    }
+    const code = String(form.get('code') || '').replace(/\s+/g, '');
+    if (!configured(env)) return page(loginPage('', false), 503);
+    // Check both before answering, and give one message, so a wrong guess doesn't reveal which half was right.
+    const pwOk = await sameBytes(pw, env.ADMIN_PASSWORD);
+    const step = await totpStep(env.ADMIN_TOTP_SECRET, code);
+    if (!pwOk || step === null) return page(loginPage('Wrong password or code.', true), 401);
+    if (!(await claimStep(env, step))) return page(loginPage('That code was already used. Wait for the next one.', true), 401);
     const exp = String(Date.now() + SESSION_DAYS * 86400000);
     return new Response(null, { status: 303, headers: {
-      Location: '/admin', 'cache-control': 'no-store',
-      'Set-Cookie': COOKIE + '=' + exp + '.' + (await sign(env, exp)) + '; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=' + SESSION_DAYS * 86400 + secure
+      Location: '/ukis', 'cache-control': 'no-store',
+      'Set-Cookie': COOKIE + '=' + exp + '.' + (await sign(env, exp)) + '; Path=/ukis; HttpOnly; SameSite=Strict; Max-Age=' + SESSION_DAYS * 86400 + secure
     } });
   }
-  if (path === '/admin/logout' && request.method === 'POST') {
-    return new Response(null, { status: 303, headers: { Location: '/admin', 'Set-Cookie': COOKIE + '=; Path=/admin; HttpOnly; SameSite=Strict; Max-Age=0' + secure } });
+  if (path === '/ukis/logout' && request.method === 'POST') {
+    return new Response(null, { status: 303, headers: { Location: '/ukis', 'Set-Cookie': COOKIE + '=; Path=/ukis; HttpOnly; SameSite=Strict; Max-Age=0' + secure } });
   }
 
   const ok = await signedIn(request, env);
-  if (path === '/admin' && request.method === 'GET') {
-    return ok ? dashboard(env) : page(loginPage('', !!env.ADMIN_PASSWORD), 200);
+  if (path === '/ukis' && request.method === 'GET') {
+    return ok ? dashboard(env) : page(loginPage('', configured(env)), 200);
   }
   if (!ok) return apiJson({ error: 'Sign in again.' }, 401);
 
-  if (path === '/admin/requests.csv' && request.method === 'GET') {
+  if (path === '/ukis/requests.csv' && request.method === 'GET') {
     const { results } = await env.REQUESTS.prepare('SELECT * FROM requests ORDER BY created_at DESC').all();
     const cols = ['id', 'created_at', 'tickers', 'companies', 'email', 'country', 'status', 'notes', 'email_status', 'email_error'];
     const lines = [cols.join(',')].concat(results.map((r) => cols.map((c) => csvCell(r[c])).join(',')));
@@ -314,12 +369,12 @@ export async function handleAdmin(request, env, url) {
     } });
   }
 
-  if (request.method === 'POST' && (path === '/admin/api/update' || path === '/admin/api/delete')) {
+  if (request.method === 'POST' && (path === '/ukis/api/update' || path === '/ukis/api/delete')) {
     if (request.headers.get('X-VF-Admin') !== '1') return apiJson({ error: 'Forbidden' }, 403);
     let body;
     try { body = await request.json(); } catch (e) { return apiJson({ error: 'Invalid request.' }, 400); }
     if (!body || !ID_RE.test(String(body.id || ''))) return apiJson({ error: 'Unknown request.' }, 400);
-    if (path === '/admin/api/delete') {
+    if (path === '/ukis/api/delete') {
       await env.REQUESTS.prepare('DELETE FROM requests WHERE id = ?').bind(body.id).run();
       return apiJson({ ok: true });
     }

@@ -7,7 +7,7 @@
 // GET  /s/<id>.png   the stored snapshot image.
 // GET  /r/<slug>     report link: the report's own preview card (assets/og/<slug>.png); people land in the site's reader.
 // POST /api/request  "Request report" form: see request.js.
-// /admin             desk back office for those requests (password sign-in): see admin.js.
+// /ukis              desk back office for those requests (password + authenticator code): see admin.js.
 
 import { handleRequest } from './request.js';
 import { handleAdmin } from './admin.js';
@@ -43,7 +43,7 @@ export default {
     const path = url.pathname;
     try {
       if (path === '/api/share') return await handleShare(request, env, url);
-      if (path === '/admin' || path.startsWith('/admin/')) return await handleAdmin(request, env, url);
+      if (path === '/ukis' || path.startsWith('/ukis/')) return await handleAdmin(request, env, url);
       if (path === '/api/request') {
         const cors = corsHeaders(request, env);
         if (!cors) return text('Forbidden', 403);
