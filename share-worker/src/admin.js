@@ -4,7 +4,7 @@
 // POST /ukis/login         form fields `password` (ADMIN_PASSWORD secret) and `code`, a 6-digit authenticator code
 //                          (TOTP, RFC 6238, from the ADMIN_TOTP_SECRET secret); throttled per IP
 // POST /ukis/logout
-// POST /ukis/api/update    JSON { id, status?, notes? }
+// POST /ukis/api/update    JSON { id, status?, delivered_url?, notes? }
 // POST /ukis/api/delete    JSON { id }
 // GET  /ukis/requests.csv  every request, for a spreadsheet
 //
@@ -157,7 +157,7 @@ async function coverage(env) {
 
 async function dashboard(env) {
   const [{ results }, reports] = await Promise.all([
-    env.REQUESTS.prepare('SELECT id, created_at, email, tickers, companies, country, email_status, email_error, status, notes FROM requests ORDER BY created_at DESC LIMIT 2000').all(),
+    env.REQUESTS.prepare('SELECT id, created_at, email, tickers, companies, country, email_status, email_error, status, delivered_url, notes FROM requests ORDER BY created_at DESC LIMIT 2000').all(),
     coverage(env)
   ]);
   const nonce = b64url(crypto.getRandomValues(new Uint8Array(16)));
@@ -171,7 +171,7 @@ main{padding:20px clamp(16px,4vw,40px) 48px}
 .tile b{display:block;font-size:22px;line-height:1.2}.tile.on{border-color:#6D28D9;box-shadow:inset 0 0 0 1px #6D28D9}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}.bar .field{width:auto;min-width:160px}
 .wrap{overflow-x:auto;background:#fff;border:1px solid #EAE2F6;border-radius:4px}
-table{border-collapse:collapse;width:100%;min-width:980px}
+table{border-collapse:collapse;width:100%;min-width:1180px}
 th{text-align:left;font-family:ui-monospace,'IBM Plex Mono',Consolas,monospace;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#7A6191;font-weight:500;padding:10px 12px;border-bottom:1px solid #EAE2F6;white-space:nowrap}
 td{padding:10px 12px;border-top:1px solid #F1EBFA;vertical-align:top}
 tr.st-declined td{color:#7A6191}tr.st-delivered td{background:#F6FBF8}
@@ -194,10 +194,11 @@ select.field,input.field{min-height:34px;padding:6px 8px}
 <select class="field" id="fc"><option value="">Any coverage</option><option value="none">Not covered</option><option value="partial">Partly covered</option><option value="after">Covered</option></select>
 <span class="sub" id="count"></span>
 </div>
-<div class="wrap"><table><thead><tr><th>Received</th><th>Companies</th><th>Coverage</th><th>Deliver to</th><th>Desk email</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+<div class="wrap"><table><thead><tr><th>Received</th><th>Companies</th><th>Coverage</th><th>Deliver to</th><th>Desk email</th><th>Status</th><th>Delivered URL</th><th>Notes</th><th></th></tr></thead>
 <tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No requests match.</div></div>
 <p class="sub" style="margin-top:12px">A request is covered once every ticker has a report dated on or after the day it came in. Ticker colours: <span class="chip c-after">new report</span>
-<span class="chip c-before">earlier report only</span> <span class="chip c-none">no report</span>. Status and notes save as you change them.</p>
+<span class="chip c-before">earlier report only</span> <span class="chip c-none">no report</span>. Status, delivered URL and notes save as you change them;
+pasting a delivered URL also marks a new or accepted request as delivered.</p>
 </main>
 <script type="application/json" id="data">${data}</script>
 <script nonce="${nonce}">
@@ -281,13 +282,39 @@ select.field,input.field{min-height:34px;padding:6px 8px}
       td = el('td'); td.appendChild(el('span', { class: r.email_status === 'sent' ? '' : 'err' }, r.email_status));
       if (r.email_error) td.appendChild(el('div', { class: 'sub err', title: r.email_error }, r.email_error.slice(0, 60)));
       tr.appendChild(td);
-      td = el('td'); var sel = el('select', { class: 'field', 'aria-label': 'Status for ' + r.id });
+      td = el('td'); var sel = el('select', { class: 'field', 'aria-label': 'Status for ' + r.id, style: 'min-width:124px' });
       D.statuses.forEach(function (s) { var o = el('option', { value: s }, s[0].toUpperCase() + s.slice(1)); if (s === r.status) o.selected = true; sel.appendChild(o); });
       sel.addEventListener('change', function () {
         var prev = r.status; r.status = sel.value; tr.className = 'st-' + r.status;
         api('/ukis/api/update', { id: r.id, status: r.status }).then(tiles).catch(function () { r.status = prev; sel.value = prev; alert('Could not save the status.'); });
       });
       td.appendChild(sel); tr.appendChild(td);
+      td = el('td');
+      var link = el('input', { class: 'field', type: 'url', maxlength: '1000', placeholder: 'https://…', 'aria-label': 'Delivered URL for ' + r.id, style: 'min-width:200px' });
+      link.value = r.delivered_url || '';
+      var open = el('a', { class: 'sub', target: '_blank', rel: 'noopener noreferrer' }, 'Open link');
+      // No backslashes in this script: it lives in a template literal, which would drop them.
+      function isLink(v) { v = String(v || ''); return (v.indexOf('https://') === 0 || v.indexOf('http://') === 0) && v.indexOf(' ') === -1; }
+      function showOpen() {
+        var ok = isLink(r.delivered_url);
+        open.hidden = !ok;
+        if (ok) open.href = r.delivered_url;
+      }
+      showOpen();
+      link.addEventListener('change', function () {
+        var v = link.value.trim();
+        if (v && !isLink(v)) { link.style.borderColor = '#B42318'; alert('Paste a full link starting with https://'); return; }
+        var body = { id: r.id, delivered_url: v };
+        // A delivered link on a request still in progress means it's done.
+        if (v && (r.status === 'new' || r.status === 'accepted')) body.status = 'delivered';
+        api('/ukis/api/update', body).then(function () {
+          r.delivered_url = v || null;
+          if (body.status) { r.status = body.status; sel.value = body.status; tr.className = 'st-' + r.status; tiles(); }
+          showOpen();
+          link.style.borderColor = '#047857'; setTimeout(function () { link.style.borderColor = ''; }, 900);
+        }).catch(function (err) { link.style.borderColor = '#B42318'; alert('Could not save the link. ' + err.message); });
+      });
+      td.appendChild(link); td.appendChild(open); tr.appendChild(td);
       td = el('td'); var notes = el('input', { class: 'field', type: 'text', maxlength: '500', placeholder: 'Add a note', 'aria-label': 'Notes for ' + r.id, style: 'min-width:180px' });
       notes.value = r.notes || '';
       notes.addEventListener('change', function () {
@@ -361,7 +388,7 @@ export async function handleAdmin(request, env, url) {
 
   if (path === '/ukis/requests.csv' && request.method === 'GET') {
     const { results } = await env.REQUESTS.prepare('SELECT * FROM requests ORDER BY created_at DESC').all();
-    const cols = ['id', 'created_at', 'tickers', 'companies', 'email', 'country', 'status', 'notes', 'email_status', 'email_error'];
+    const cols = ['id', 'created_at', 'tickers', 'companies', 'email', 'country', 'status', 'delivered_url', 'notes', 'email_status', 'email_error'];
     const lines = [cols.join(',')].concat(results.map((r) => cols.map((c) => csvCell(r[c])).join(',')));
     return new Response(lines.join('\r\n') + '\r\n', { headers: {
       'content-type': 'text/csv; charset=utf-8', 'cache-control': 'no-store',
@@ -378,9 +405,21 @@ export async function handleAdmin(request, env, url) {
       await env.REQUESTS.prepare('DELETE FROM requests WHERE id = ?').bind(body.id).run();
       return apiJson({ ok: true });
     }
+    // Check everything before writing anything, so a bad link doesn't leave the status half-updated.
+    if (body.status !== undefined && !STATUSES.includes(body.status)) return apiJson({ error: 'Unknown status.' }, 400);
+    let link = null;
+    if (body.delivered_url !== undefined) {
+      const raw = String(body.delivered_url || '').trim();
+      if (raw) {
+        try { link = new URL(raw); } catch (e) { return apiJson({ error: 'That is not a valid URL.' }, 400); }
+        if (!/^https?:$/.test(link.protocol) || raw.length > 1000) return apiJson({ error: 'Use an http(s) link.' }, 400);
+      }
+    }
     if (body.status !== undefined) {
-      if (!STATUSES.includes(body.status)) return apiJson({ error: 'Unknown status.' }, 400);
       await env.REQUESTS.prepare('UPDATE requests SET status = ? WHERE id = ?').bind(body.status, body.id).run();
+    }
+    if (body.delivered_url !== undefined) {
+      await env.REQUESTS.prepare('UPDATE requests SET delivered_url = ? WHERE id = ?').bind(link ? link.href : null, body.id).run();
     }
     if (body.notes !== undefined) {
       const notes = String(body.notes).slice(0, 500);
