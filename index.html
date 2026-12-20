@@ -60,6 +60,34 @@
     .vf-delta-row:focus-visible { outline: 2px solid #8B5CF6; outline-offset: -2px; }
     .vf-delta-row[aria-selected="true"] { background: #F3EEFC; }
     .vf-delta-row[aria-selected="true"] > td:first-child { box-shadow: inset 3px 0 0 #6D28D9; }
+    .vf-req-btn { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #ffffff; background: #4C1D95; border: 0; border-radius: 3px; padding: 9px 14px; cursor: pointer; white-space: nowrap; }
+    .vf-req-btn:hover { background: #2B1240; }
+    .vf-req-btn-m { display: none; }
+    .vf-req-btn:focus-visible, .vf-req-ghost:focus-visible, .vf-req-x:focus-visible { outline: 2px solid #8B5CF6; outline-offset: 2px; }
+    html.vf-modal-open { overflow: hidden; }
+    #request-dialog { width: min(600px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid #DCCEF4; border-radius: 4px; color: #2B1240; background: #ffffff; box-shadow: 0 24px 64px rgba(43, 18, 64, 0.28); }
+    #request-dialog::backdrop { background: rgba(43, 18, 64, 0.45); }
+    .vf-req-input { width: 100%; font-family: 'Libre Franklin', sans-serif; font-size: 15px; color: #2B1240; background: #ffffff; border: 1px solid #DCCEF4; border-radius: 3px; padding: 10px 12px; min-height: 44px; }
+    .vf-req-input:focus { outline: 2px solid #8B5CF6; outline-offset: 0; border-color: #8B5CF6; }
+    .vf-req-input[aria-invalid="true"] { border-color: #B42318; }
+    .vf-req-input.vf-req-ticker { font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.04em; }
+    .vf-req-input.vf-req-ticker::placeholder { text-transform: none; letter-spacing: 0; }
+    .vf-req-row { display: grid; grid-template-columns: minmax(0, 1fr) 112px 44px; gap: 8px; align-items: start; }
+    .vf-req-x { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; color: #7A6191; background: transparent; border: 1px solid transparent; border-radius: 3px; cursor: pointer; }
+    .vf-req-x:hover { color: #B42318; border-color: #EAE2F6; }
+    .vf-req-x[disabled] { visibility: hidden; }
+    .vf-req-ghost { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: #6D28D9; background: #ffffff; border: 1px dashed #DCCEF4; border-radius: 3px; padding: 10px 14px; min-height: 40px; cursor: pointer; }
+    .vf-req-ghost:hover:not([disabled]) { border-color: #8B5CF6; }
+    .vf-req-ghost[disabled] { color: #A898B8; cursor: default; }
+    .vf-req-hint { grid-column: 1 / -1; font-size: 12px; line-height: 1.5; color: #5A4272; }
+    .vf-req-hint:empty { display: none; }
+    .vf-req-hint.vf-req-err { color: #B42318; }
+    @media (max-width: 480px) {
+      .vf-req-row { grid-template-columns: minmax(0, 1fr) 44px; }
+      .vf-req-row > .vf-req-name { grid-column: 1 / -1; }
+      .vf-req-head { display: none !important; }
+      .vf-req-row + .vf-req-row { padding-top: 12px; border-top: 1px solid #EAE2F6; }
+    }
     @media (max-width: 720px) {
       #delta-table .vf-dt-opt { display: none; }
       .vf-grid2 { grid-template-columns: minmax(0, 1fr) !important; }
@@ -69,6 +97,8 @@
       .archive-row > span:last-child { text-align: left !important; }
       #about a { overflow-wrap: anywhere; }
       .vf-footnav { flex-wrap: wrap; row-gap: 8px; column-gap: 12px; }
+      .vf-req-btn-m { display: inline-block; padding: 8px 12px; }
+      .vf-req-btn-d { display: none; }
     }
     @media (max-width: 480px) {
       #delta-table .vf-dt-opt2 { display: none; }
@@ -94,6 +124,7 @@
 <div id="site-header" style="position:sticky;top:0;z-index:20;background:rgba(255,255,255,0.94);backdrop-filter:blur(8px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding:18px clamp(24px,6vw,96px)">
 <a href="#top" style="display:flex;align-items:center;gap:12px;color:#2B1240"><svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="#6D28D9" stroke-width="2"><path d="M16 3 L29 14 M16 3 L3 14 M16 3 v26"></path></svg><span style="font-weight:600;font-size:15px;letter-spacing:-0.01em;white-space:nowrap"><span style="font-weight:700">V</span>olatility <span style="font-weight:700">F</span>arm</span></a>
+<button type="button" class="vf-req-btn vf-req-btn-m" data-request-open aria-haspopup="dialog">Request report</button>
 <div style="display:flex;align-items:center;gap:clamp(16px,2.5vw,32px);flex-wrap:wrap">
 <a href="#reports" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9">Reports</a>
 <a href="#calendar" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9">Calendar</a>
@@ -104,6 +135,7 @@
 <a href="#performance" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9">Performance</a>
 <a href="#method" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9">Method</a>
 <a href="#about" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9">About</a>
+<button type="button" id="request-open" class="vf-req-btn vf-req-btn-d" data-request-open aria-haspopup="dialog">Request report</button>
 </div>
 </div>
 <div style="padding:10px clamp(24px,6vw,96px);background:#F5F0FD;border-top:1px solid #EAE2F6;font-size:13px;line-height:1.5;color:#4C1D95;text-align:center">New community platform <a href="https://x.com/Volatility_farm" target="_blank" rel="noopener" style="color:#6D28D9;text-decoration:underline;font-weight:600">X</a></div>
@@ -1101,6 +1133,50 @@ All reports
 </div>
 
 </div>
+<dialog id="request-dialog" aria-labelledby="request-title">
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:22px 24px 0">
+<div>
+<div style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9;margin-bottom:6px">Request report</div>
+<div id="request-title" style="font-family:'Libre Baskerville',serif;font-size:21px;line-height:1.35;font-weight:700">Which companies should we look at?</div>
+</div>
+<button type="button" class="vf-req-x" id="request-close" aria-label="Close" style="margin:-8px -10px 0 0">&times;</button>
+</div>
+<form id="request-form" novalidate style="padding:16px 24px 22px">
+<p style="font-size:14px;line-height:1.65;color:#5A4272;margin:0 0 20px">Add up to five companies and where to send the report. Tip: paste a list of tickers into a Ticker box to fill several rows at once.</p>
+<fieldset style="border:0;margin:0 0 18px;padding:0;min-width:0">
+<legend style="display:flex;justify-content:space-between;width:100%;padding:0;margin-bottom:8px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9"><span>Companies</span><span id="request-count" style="color:#7A6191;letter-spacing:0.02em;text-transform:none"></span></legend>
+<div class="vf-req-row vf-req-head" aria-hidden="true" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7A6191;margin-bottom:6px"><span class="vf-req-name">Name of the company</span><span>Ticker</span><span></span></div>
+<div id="request-rows" style="display:flex;flex-direction:column;gap:10px"></div>
+<button type="button" id="request-add" class="vf-req-ghost" style="margin-top:12px">+ Add another company</button>
+</fieldset>
+<label for="request-email" style="display:block;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9;margin-bottom:8px">Email to deliver to</label>
+<input id="request-email" name="email" type="email" class="vf-req-input" autocomplete="email" inputmode="email" spellcheck="false" placeholder="you@example.com" maxlength="254" required aria-describedby="request-email-hint">
+<div id="request-email-hint" class="vf-req-hint" style="margin-top:6px">Used only to reply to this request.</div>
+<input type="text" name="website" id="request-website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0">
+<label style="display:flex;gap:10px;align-items:flex-start;margin:18px 0 0;font-size:14px;line-height:1.55;cursor:pointer">
+<input id="request-ack" type="checkbox" required style="width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:#4C1D95">
+<span>I understand that these reports are for informational purposes only.</span>
+</label>
+<div id="request-ack-hint" class="vf-req-hint vf-req-err" style="margin-top:4px"></div>
+<div id="request-captcha" style="margin-top:18px;min-height:65px"></div>
+<div id="request-error" role="alert" class="vf-req-hint vf-req-err" style="margin-top:8px;font-size:13px"></div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:18px;padding-top:16px;border-top:1px solid #EAE2F6">
+<div style="font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.5;color:#7A6191">Only for U.S. listed stocks on major exchanges.</div>
+<div style="display:flex;gap:10px;margin-left:auto">
+<button type="button" id="request-cancel" class="vf-req-ghost" style="border-style:solid">Cancel</button>
+<button type="submit" id="request-submit" class="vf-req-btn" style="padding:10px 18px;min-height:40px">Send request</button>
+</div>
+</div>
+</form>
+<div id="request-done" hidden style="padding:16px 24px 24px">
+<p id="request-done-text" style="font-size:15px;line-height:1.7;color:#453059;margin:0 0 20px"></p>
+<div style="display:flex;gap:10px;justify-content:flex-end">
+<button type="button" id="request-again" class="vf-req-ghost" style="border-style:solid">Request more</button>
+<button type="button" id="request-finish" class="vf-req-btn" style="padding:10px 18px;min-height:40px">Done</button>
+</div>
+</div>
+</dialog>
+
 <script src="/assets/js/common.js?v=6100d65b" defer></script>
 <script src="/assets/js/share.js?v=b033ae7c" defer></script>
 <script src="/assets/js/calendar.js?v=174d156c" defer></script>
@@ -1111,6 +1187,7 @@ All reports
 <script src="/assets/js/section-share.js?v=6854e37f" defer></script>
 <script src="/assets/js/performance.js?v=50b1b896" defer></script>
 <script src="/assets/js/reading-view.js?v=099531c3" defer></script>
-<script src="/assets/js/hash-router.js?v=fdb0deb1" defer></script>
+<script src="/assets/js/hash-router.js?v=b9e85cee" defer></script>
+<script src="/assets/js/request.js?v=dfa01811" defer></script>
 </body>
 </html>

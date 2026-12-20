@@ -48,7 +48,8 @@
     var h = window.location.hash;
     if (!h || h.length < 2) return;
     var id = h.slice(1);
-    if (id.indexOf('reports/') === 0) return;
+    // #reports/... opens the reader; #request opens the request dialog (request.js).
+    if (id.indexOf('reports/') === 0 || id === 'request') return;
     // Delta deep links (#delta/<TICKER>/<FILE>) skip the intro copy and land on the dropdowns and charts.
     if (id.indexOf('delta/') === 0) id = 'delta-controls';
     var el = document.getElementById(id);

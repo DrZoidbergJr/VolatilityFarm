@@ -755,6 +755,78 @@ def test_delta_share(page, base_url):
     return passed
 
 
+def test_request_report(page, base_url):
+    """The header's Request report button opens the dialog; empty submits are
+    caught inline, rows cap at five, and a valid request posts the expected
+    JSON and shows the confirmation. The Worker and Turnstile are both mocked,
+    so test runs never log or email real requests."""
+    import json as _json
+    passed = True
+    seen = {}
+    stub = ("window.turnstile = { render: function (el, o) { setTimeout(function () { o.callback('test-token'); }, 50); return 'w1'; },"
+            " reset: function () {} }; if (window.vfTurnstileReady) window.vfTurnstileReady();")
+
+    def handle(route, request):
+        if request.method == "OPTIONS":
+            route.fulfill(status=204, headers={"Access-Control-Allow-Origin": "*",
+                                               "Access-Control-Allow-Methods": "POST, OPTIONS",
+                                               "Access-Control-Allow-Headers": "Content-Type"})
+            return
+        seen["body"] = request.post_data or ""
+        route.fulfill(status=201, content_type="application/json",
+                      headers={"Access-Control-Allow-Origin": "*"}, body='{"ok": true, "id": "RTEST"}')
+
+    page.route("**/api/request", handle)
+    page.route("https://challenges.cloudflare.com/**", lambda route: route.fulfill(status=200, content_type="text/javascript", body=stub))
+    try:
+        page.goto(f"{base_url}/index.html", wait_until="load", timeout=20000)
+        page.click("#request-open")
+        page.wait_for_function("document.getElementById('request-dialog').open", timeout=5000)
+        ok("Request report opens the dialog")
+        page.click("#request-submit")
+        invalid = page.eval_on_selector_all("#request-dialog [aria-invalid=true]", "els => els.length")
+        if invalid >= 3 and page.inner_text("#request-ack-hint"):
+            ok(f"empty submit flags {invalid} fields and the acknowledgement")
+        else:
+            passed = fail(f"empty submit flagged {invalid} fields, ack hint={page.inner_text('#request-ack-hint')!r}")
+        for _ in range(6):
+            if not page.is_disabled("#request-add"):
+                page.click("#request-add")
+        n = page.eval_on_selector_all("#request-rows .vf-req-row", "els => els.length")
+        if n == 5 and page.is_disabled("#request-add"):
+            ok("company rows cap at 5")
+        else:
+            passed = fail(f"{n} company rows, add disabled={page.is_disabled('#request-add')}")
+        for _ in range(3):
+            page.click("#request-rows .vf-req-row:last-child .vf-req-x")
+        page.fill("#request-rows .vf-req-row:nth-child(1) .vf-req-name", "Micron Technology")
+        page.fill("#request-rows .vf-req-row:nth-child(1) .vf-req-ticker", "mu")
+        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-name", "Berkshire Hathaway")
+        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-ticker", "brk.b")
+        page.fill("#request-email", "reader@example.com")
+        page.check("#request-ack")
+        page.wait_for_timeout(300)
+        page.click("#request-submit")
+        page.wait_for_selector("#request-done:not([hidden])", timeout=5000)
+    except Exception as err:
+        page.unroute("**/api/request")
+        page.unroute("https://challenges.cloudflare.com/**")
+        return fail(f"Request flow did not complete: {err}")
+    page.unroute("**/api/request")
+    page.unroute("https://challenges.cloudflare.com/**")
+    body = _json.loads(seen.get("body") or "{}")
+    want = [{"name": "Micron Technology", "ticker": "MU"}, {"name": "Berkshire Hathaway", "ticker": "BRK.B"}]
+    if body.get("companies") == want and body.get("email") == "reader@example.com" and body.get("ack") is True and body.get("token") == "test-token":
+        ok("request posts companies, email, acknowledgement and spam-check token")
+    else:
+        passed = fail(f"request body was {body!r}")
+    if "MU, BRK.B" in page.inner_text("#request-done-text"):
+        ok("confirmation names the requested tickers")
+    else:
+        passed = fail(f"confirmation read {page.inner_text('#request-done-text')!r}")
+    return passed
+
+
 def test_section_hashes(page, base_url, manifest):
     """#calendar, #regimes, #drivers, #performance, #method, #about all
     scroll to their target (within tolerance; the very last section can
@@ -1052,6 +1124,8 @@ def main():
         overall_ok &= test_delta_deep_links(page, base_url)
         print("\n--- Share links (Delta, Regimes, Drivers) ---")
         overall_ok &= test_delta_share(page, base_url)
+        print("\n--- Request report dialog ---")
+        overall_ok &= test_request_report(page, base_url)
         print("\n--- Loading / empty / error states ---")
         overall_ok &= test_error_states(browser, base_url)
         print("\n--- Report masthead + iframe ---")

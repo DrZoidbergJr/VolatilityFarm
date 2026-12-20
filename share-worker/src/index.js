@@ -6,6 +6,9 @@
 // GET  /s/<id>       HTML with Open Graph / Twitter tags for link previews; people are sent on to the live chart.
 // GET  /s/<id>.png   the stored snapshot image.
 // GET  /r/<slug>     report link: the report's own preview card (assets/og/<slug>.png); people land in the site's reader.
+// POST /api/request  "Request report" form: see request.js.
+
+import { handleRequest } from './request.js';
 
 const IMG_W = 1200;
 const IMG_H = 630;
@@ -38,6 +41,11 @@ export default {
     const path = url.pathname;
     try {
       if (path === '/api/share') return await handleShare(request, env, url);
+      if (path === '/api/request') {
+        const cors = corsHeaders(request, env);
+        if (!cors) return text('Forbidden', 403);
+        return await handleRequest(request, env, cors, json);
+      }
       let m = /^\/s\/([A-Za-z0-9]+)\.png$/.exec(path);
       if (m && request.method === 'GET') return await handleImage(env, m[1]);
       m = /^\/s\/([A-Za-z0-9]+)$/.exec(path);
