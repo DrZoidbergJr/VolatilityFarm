@@ -3,6 +3,10 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+# Keep Worker logs (incl. Resend / Turnstile failures) in the dashboard: Workers & Pages > vf-share > Logs.
+[observability]
+enabled = true
+
 [vars]
 SITE = "https://volatilityfarm.com"
 ALLOWED_ORIGINS = "https://volatilityfarm.com,https://www.volatilityfarm.com,http://127.0.0.1:8765,http://localhost:8765"

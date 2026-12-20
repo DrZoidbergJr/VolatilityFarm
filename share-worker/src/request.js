@@ -4,7 +4,8 @@
 //   1. Turnstile token checked against TURNSTILE_SECRET; `website` is a honeypot that real visitors never fill.
 //   2. The request is logged to D1 (table `requests`, see migrations/), the log of record.
 //   3. desk@ gets an email through Resend (RESEND_API_KEY) with Reply-To set to the requester; the outcome is
-//      written back to the row's email_status (sent | failed | skipped when no key is configured).
+//      written back to the row's email_status (sent | failed | skipped when no key is configured), and on
+//      failure Resend's reason to email_error.
 //   -> { ok: true, id }  or  { error, field? } with a 4xx status.
 
 const MAX_COMPANIES = 5;
@@ -91,11 +92,12 @@ function composeEmail(row, companies) {
   return { subject, text, html };
 }
 
+// Returns { status: 'sent' | 'failed' | 'skipped', error? }.
 async function sendEmail(env, row, companies) {
   const mail = composeEmail(row, companies);
   if (!env.RESEND_API_KEY) {
     console.log('[request] RESEND_API_KEY not set; email not sent:\n' + mail.subject + '\n' + mail.text);
-    return 'skipped';
+    return { status: 'skipped' };
   }
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
@@ -110,10 +112,11 @@ async function sendEmail(env, row, companies) {
     })
   });
   if (!res.ok) {
-    console.error('[request] Resend failed', res.status, await res.text());
-    return 'failed';
+    const error = 'HTTP ' + res.status + ': ' + (await res.text()).slice(0, 500);
+    console.error('[request] Resend failed', error);
+    return { status: 'failed', error };
   }
-  return 'sent';
+  return { status: 'sent' };
 }
 
 export async function handleRequest(request, env, cors, json) {
@@ -152,9 +155,13 @@ export async function handleRequest(request, env, cors, json) {
     'INSERT INTO requests (id, created_at, email, tickers, companies, country, email_status) VALUES (?, ?, ?, ?, ?, ?, ?)'
   ).bind(row.id, row.created_at, row.email, row.tickers, row.companies, row.country, 'pending').run();
 
-  let status = 'failed';
-  try { status = await sendEmail(env, row, v.companies); } catch (err) { console.error('[request] email error', err); }
-  await env.REQUESTS.prepare('UPDATE requests SET email_status = ? WHERE id = ?').bind(status, row.id).run();
+  let sent;
+  try { sent = await sendEmail(env, row, v.companies); } catch (err) {
+    console.error('[request] email error', err);
+    sent = { status: 'failed', error: String(err).slice(0, 500) };
+  }
+  await env.REQUESTS.prepare('UPDATE requests SET email_status = ?, email_error = ? WHERE id = ?')
+    .bind(sent.status, sent.error || null, row.id).run();
 
   return json({ ok: true, id: row.id }, 201, cors);
 }
