@@ -26,6 +26,7 @@
   var widgetId = null;
   var turnstileLoading = false;
   var reports = {};   // ticker -> { company, href, date } for companies we have already covered
+  var universe = null; // ticker -> true for every ticker we hold data for (assets/data/tickers.json)
   var rowSeq = 0;
 
   function esc(s) {
@@ -45,6 +46,40 @@
     })
     .catch(function () {});
 
+  // Requestable tickers (built by scripts/build_tickers.py), loaded on first open. They also feed the Ticker boxes'
+  // suggestions. If the list can't load, the form falls back to the format check and the Worker still enforces it.
+  var universeLoading = false;
+  function loadUniverse() {
+    if (universe || universeLoading) return;
+    universeLoading = true;
+    fetch('assets/data/tickers.json')
+      .then(function (res) { if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); })
+      .then(function (d) {
+        var map = {};
+        var opts = '';
+        (d.tickers || []).forEach(function (t) { map[t] = true; opts += '<option value="' + t + '">'; });
+        var list = document.createElement('datalist');
+        list.id = 'request-tickers';
+        list.innerHTML = opts;
+        dialog.appendChild(list);
+        universe = map;
+        var r = rows();
+        for (var i = 0; i < r.length; i++) checkUniverse(r[i]);
+      })
+      .catch(function (err) { universeLoading = false; console.warn('[request] ticker list unavailable:', err); });
+  }
+
+  function notTracked(t) {
+    return 'We don’t track ' + t + ', so it can’t be requested. Pick a ticker from the suggestions.';
+  }
+
+  // Flag a finished ticker that isn't in the list straight away, rather than at submit.
+  function checkUniverse(row) {
+    var tickerEl = row.children[1];
+    var t = normTicker(tickerEl.value);
+    if (universe && TICKER_RE.test(t) && !universe[t]) markInvalid(tickerEl, row.children[3], notTracked(t));
+  }
+
   // --- rows ---
 
   function rows() { return rowsEl.querySelectorAll('.vf-req-row'); }
@@ -56,14 +91,14 @@
     row.className = 'vf-req-row';
     row.innerHTML =
       '<input class="vf-req-input vf-req-name" type="text" maxlength="100" autocomplete="off" placeholder="Company name" aria-label="Name of the company ' + n + '">' +
-      '<input class="vf-req-input vf-req-ticker" type="text" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ticker" aria-label="Ticker of the company ' + n + '">' +
+      '<input class="vf-req-input vf-req-ticker" type="text" list="request-tickers" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Ticker" aria-label="Ticker of the company ' + n + '">' +
       '<button type="button" class="vf-req-x" aria-label="Remove this company">&times;</button>' +
       '<div class="vf-req-hint" aria-live="polite"></div>';
     var nameEl = row.children[0]; var tickerEl = row.children[1];
     nameEl.value = name || ''; tickerEl.value = ticker || '';
     row.children[2].addEventListener('click', function () { removeRow(row); });
     tickerEl.addEventListener('input', function () { clearInvalid(tickerEl, row); updateHint(row); });
-    tickerEl.addEventListener('blur', function () { tickerEl.value = normTicker(tickerEl.value); fillName(row); updateHint(row); });
+    tickerEl.addEventListener('blur', function () { tickerEl.value = normTicker(tickerEl.value); fillName(row); updateHint(row); checkUniverse(row); });
     tickerEl.addEventListener('paste', function (e) { onPaste(e, row); });
     nameEl.addEventListener('input', function () { clearInvalid(nameEl, row); });
     rowsEl.appendChild(row);
@@ -110,6 +145,7 @@
       fillName(target);
       if (target.children[0].value) clearInvalid(target.children[0], target);
       updateHint(target);
+      checkUniverse(target);
       target = null;
     });
     if (parts.length > MAX) setError('Only the first ' + MAX + ' tickers fit in one request.');
@@ -166,14 +202,17 @@
       }
       if (!name) { markInvalid(nameEl, hint, 'Enter the company name.'); first = first || nameEl; }
       if (!TICKER_RE.test(t)) {
-        markInvalid(tickerEl, hint, t ? 'That doesn’t look like a U.S. ticker (e.g. MU, BRK.B).' : 'Enter the ticker.');
+        markInvalid(tickerEl, hint, t ? 'That doesn’t look like a U.S. ticker (e.g. MU, NVDA).' : 'Enter the ticker.');
+        first = first || tickerEl;
+      } else if (universe && !universe[t]) {
+        markInvalid(tickerEl, hint, notTracked(t));
         first = first || tickerEl;
       } else if (seen[t]) {
         markInvalid(tickerEl, hint, t + ' is already in this request.');
         first = first || tickerEl;
       }
       seen[t] = true;
-      if (name && TICKER_RE.test(t)) companies.push({ name: name, ticker: t });
+      if (name && TICKER_RE.test(t) && (!universe || universe[t])) companies.push({ name: name, ticker: t });
     }
     if (!companies.length && !first) {
       markInvalid(list[0].children[0], list[0].children[3], 'Enter the company name and ticker.'); markInvalid(list[0].children[1]);
@@ -225,6 +264,7 @@
 
   function open() {
     if (dialog.open) return;
+    loadUniverse();
     showForm();
     if (!rows().length) addRow('', '', false);
     dialog.showModal();

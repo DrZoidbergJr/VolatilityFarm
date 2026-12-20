@@ -801,8 +801,18 @@ def test_request_report(page, base_url):
             page.click("#request-rows .vf-req-row:last-child .vf-req-x")
         page.fill("#request-rows .vf-req-row:nth-child(1) .vf-req-name", "Micron Technology")
         page.fill("#request-rows .vf-req-row:nth-child(1) .vf-req-ticker", "mu")
-        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-name", "Berkshire Hathaway")
-        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-ticker", "brk.b")
+        # Tickers outside assets/data/tickers.json (the Alpaca universe) are refused on the spot.
+        page.wait_for_selector("#request-tickers option", state="attached", timeout=5000)
+        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-name", "Unknown Co")
+        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-ticker", "zzzzq")
+        page.locator("#request-rows .vf-req-row:nth-child(2) .vf-req-ticker").blur()
+        hint = page.inner_text("#request-rows .vf-req-row:nth-child(2) .vf-req-hint")
+        if "ZZZZQ" in hint and "track" in hint:
+            ok("a ticker outside the data universe is refused")
+        else:
+            passed = fail(f"unknown ticker hint read {hint!r}")
+        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-name", "NVIDIA Corporation")
+        page.fill("#request-rows .vf-req-row:nth-child(2) .vf-req-ticker", "nvda")
         page.fill("#request-email", "reader@example.com")
         page.check("#request-ack")
         page.wait_for_timeout(300)
@@ -815,12 +825,12 @@ def test_request_report(page, base_url):
     page.unroute("**/api/request")
     page.unroute("https://challenges.cloudflare.com/**")
     body = _json.loads(seen.get("body") or "{}")
-    want = [{"name": "Micron Technology", "ticker": "MU"}, {"name": "Berkshire Hathaway", "ticker": "BRK.B"}]
+    want = [{"name": "Micron Technology", "ticker": "MU"}, {"name": "NVIDIA Corporation", "ticker": "NVDA"}]
     if body.get("companies") == want and body.get("email") == "reader@example.com" and body.get("ack") is True and body.get("token") == "test-token":
         ok("request posts companies, email, acknowledgement and spam-check token")
     else:
         passed = fail(f"request body was {body!r}")
-    if "MU, BRK.B" in page.inner_text("#request-done-text"):
+    if "MU, NVDA" in page.inner_text("#request-done-text"):
         ok("confirmation names the requested tickers")
     else:
         passed = fail(f"confirmation read {page.inner_text('#request-done-text')!r}")

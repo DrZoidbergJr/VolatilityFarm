@@ -12,7 +12,7 @@ SITE = "https://volatilityfarm.com"
 ALLOWED_ORIGINS = "https://volatilityfarm.com,https://www.volatilityfarm.com,http://127.0.0.1:8765,http://localhost:8765"
 DESK_EMAIL = "desk@volatilityfarm.com"
 MAIL_FROM = "Volatility Farm <requests@volatilityfarm.com>"
-# Secrets (wrangler secret put): TURNSTILE_SECRET, RESEND_API_KEY. Local dev reads them from .dev.vars.
+# Secrets (wrangler secret put): TURNSTILE_SECRET, RESEND_API_KEY, ADMIN_PASSWORD. Local dev reads them from .dev.vars.
 
 # Snapshot PNGs plus their metadata, keyed img:<id>.
 [[kv_namespaces]]
@@ -39,6 +39,15 @@ database_id = "c567d112-c354-44fc-939b-6848f5f31152"
 [[ratelimits]]
 name = "REQUEST_LIMITER"
 namespace_id = "1002"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+# Desk sign-in throttle per client IP (/admin/login).
+[[ratelimits]]
+name = "ADMIN_LIMITER"
+namespace_id = "1003"
 
   [ratelimits.simple]
   limit = 5

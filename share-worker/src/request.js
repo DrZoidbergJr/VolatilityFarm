@@ -35,7 +35,7 @@ export function validate(body) {
     const name = clean(c.name, 100);
     const ticker = clean(c.ticker, 12).toUpperCase().replace(/^\$/, '');
     if (!name) return { error: 'Enter the company name.', field: 'name-' + i };
-    if (!TICKER_RE.test(ticker)) return { error: 'Enter a valid ticker, e.g. MU or BRK.B.', field: 'ticker-' + i };
+    if (!TICKER_RE.test(ticker)) return { error: 'Enter a valid ticker, e.g. MU or NVDA.', field: 'ticker-' + i };
     if (seen.has(ticker)) continue;
     seen.add(ticker);
     companies.push({ name, ticker });
@@ -44,6 +44,24 @@ export function validate(body) {
   if (!EMAIL_RE.test(email)) return { error: 'Enter a valid email address.', field: 'email' };
   if (body.ack !== true) return { error: 'Please confirm the reports are for informational purposes only.', field: 'ack' };
   return { companies, email };
+}
+
+// The requestable tickers, published by the site (scripts/build_tickers.py). Returns null if the list can't be
+// fetched, in which case the format check alone applies rather than turning every request away.
+async function trackedTickers(env) {
+  try {
+    const src = env.SITE + '/assets/data/tickers.json';
+    const res = await fetch(src, { cf: { cacheTtl: 300, cacheEverything: true } });
+    if (!res.ok) {
+      console.warn('[request] ticker list unavailable', res.status, src);
+      return null;
+    }
+    const list = (await res.json()).tickers;
+    return Array.isArray(list) && list.length ? new Set(list) : null;
+  } catch (err) {
+    console.warn('[request] ticker list unavailable', String(err));
+    return null;
+  }
 }
 
 async function verifyTurnstile(env, token, ip) {
@@ -139,6 +157,13 @@ export async function handleRequest(request, env, cors, json) {
 
   const v = validate(body);
   if (v.error) return json(v, 400, cors);
+  const tracked = await trackedTickers(env);
+  if (tracked) {
+    const i = v.companies.findIndex((c) => !tracked.has(c.ticker));
+    if (i !== -1) {
+      return json({ error: 'We don’t track ' + v.companies[i].ticker + ', so it can’t be requested.', field: 'ticker-' + i }, 400, cors);
+    }
+  }
   if (!(await verifyTurnstile(env, body.token, ip))) {
     return json({ error: 'The spam check expired or failed. Please try again.', field: 'captcha' }, 400, cors);
   }
