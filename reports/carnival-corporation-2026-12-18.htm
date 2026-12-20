@@ -381,7 +381,7 @@ details.more[open]>summary::before{content:'−  '}
 <tr class="t-neu"><td>Driver exposure</td><td>87.1% of daily variance is company-specific over 2016–2026; Sector Driver 1 dominates the explained part (correlation −0.358).</td><td><span class="badge b-neu">Neutral</span></td></tr>
 <tr class="t-warn"><td>House forecast vs Street</td><td>Volatility Farm saw Q4 EPS growth of −12.8% vs Street −37.1% (+24.4 pp) and revenue +13.7% vs +2.1%; the print landed between on EPS ($0.24 vs $0.22 est.) and at the Street on revenue.</td><td><span class="badge b-warn">Mixed</span></td></tr>
 <tr class="t-neg"><td>Value-chain read-across</td><td>Sector leaders EPS growth −11.5%, revenue +0.9%; suppliers −0.8% / −0.4%. Leaders fell 1.41% and suppliers 0.85% entering 1h after the release.</td><td><span class="badge b-neg">Bearish</span></td></tr>
-<tr class="t-neu"><td>Post-release models</td><td>Gap-state model, up gap of 6.4% in the first 30 minutes: range 58% (base 44%), reversal 31%, continuation 11% for the 28 Dec exit. Drift and the release model do not cover CCL yet.</td><td><span class="badge b-neu">Neutral</span></td></tr>
+<tr class="t-neu"><td>Post-release models</td><td>Impact-state model, impact up of 6.4% in the first 30 minutes: range 58% (base 44%), reversal 31%, continuation 11% for the 28 Dec exit. Drift and the release model do not cover CCL yet.</td><td><span class="badge b-neu">Neutral</span></td></tr>
 <tr class="t-neg"><td>Pair relations</td><td>Lead relation vs FLUT, absolute, strength 4/4: spread +0.141 expected to narrow to +0.073 by 15 Jan (half-life 21.8 days) — CCL lagging FLUT.</td><td><span class="badge b-neg">Bearish</span></td></tr>
 <tr class="t-warn"><td>Market backdrop now</td><td>SP500 and US market in Volatile chop all month; VIX Near and Mid in Volatile trend; breadth broad at +0.91. CCL’s best historical market regime, but its worst VIX regime.</td><td><span class="badge b-warn">Mixed</span></td></tr>
 <tr class="t-neg"><td>Key risk in window</td><td>Fuel: Brent rebounded to ~$88 on 18 Dec after Gulf tanker attacks; FY27 fuel is guided at $2.26B at $781 a tonne, and each 1% of yield is worth ~$213M.</td><td><span class="badge b-neg">Bearish</span></td></tr>
@@ -415,7 +415,7 @@ to play out. This section argues; the verdict is section 02.</p>
   <div class="case case-neu"><div class="case-head"><span class="dot"></span><span class="t">Neutral case</span></div>
     <div class="claim"><b>The print is priced.</b> A 6.5% jump on three times normal volume took the stock to $31.25; the regime trace sits in Quiet range with Persistency −0.76, which historically fades moves rather than extending them.</div>
     <div class="claim"><b>No company catalyst before late March.</b> Q1 FY27 reports around the end of March, outside the window; the dividend record date of 5 Feb is also outside.</div>
-    <div class="claim"><b>The house gap-state model calls a range.</b> After a 6.4% move in the first 30 minutes, it puts 58% on the 28 Dec VWAP ending within 5% of the $31.22 high — $29.66 to $32.78 — against a 44% base rate; both tails sit below their base rates.</div>
+    <div class="claim"><b>The house impact-state model calls a range.</b> After a 6.4% move in the first 30 minutes, it puts 58% on the 28 Dec VWAP ending within 5% of the $31.22 high — $29.66 to $32.78 — against a 44% base rate; both tails sit below their base rates.</div>
     <div class="claim"><b>Guidance and consensus converge slowly.</b> FY27 adj. EPS ~$2.50 vs ~$2.57 Street — a 3% gap that estimate revisions can absorb without a price move.</div>
   </div>
   <div class="case case-bear"><div class="case-head"><span class="dot"></span><span class="t">Bear case</span></div>
@@ -448,7 +448,7 @@ while a below-consensus guide and oil cap the top for the next month.</div><div 
 <div class="score"><div class="lbl">Structural risk</div><div class="val" style="color:var(--neg)">4.5</div><div class="track"><div class="fill" style="width:45%;background:var(--neg)"></div></div><div class="ev">Unhedged fuel, $23B debt, Middle East shipping disruption.</div></div>
 <div class="score"><div class="lbl">Regime alignment</div><div class="val" style="color:var(--warn)">6.0</div><div class="track"><div class="fill" style="width:60%;background:var(--warn)"></div></div><div class="ev">Market groups in CCL’s best regime; VIX groups in its worst.</div></div>
 <div class="score"><div class="lbl">Driver independence</div><div class="val" style="color:var(--pos)">8.5</div><div class="track"><div class="fill" style="width:85%;background:var(--pos)"></div></div><div class="ev">87.1% idiosyncratic over 2016–2026.</div></div>
-<div class="score"><div class="lbl">House signals</div><div class="val" style="color:var(--neg)">4.4</div><div class="track"><div class="fill" style="width:44%;background:var(--neg)"></div></div><div class="ev">Net mildly bearish over 0.70 of the weight; gap states call range; drift and release model do not cover CCL.</div></div>
+<div class="score"><div class="lbl">House signals</div><div class="val" style="color:var(--neg)">4.4</div><div class="track"><div class="fill" style="width:44%;background:var(--neg)"></div></div><div class="ev">Net mildly bearish over 0.70 of the weight; impact states call range; drift and release model do not cover CCL.</div></div>
 <div class="score total"><div class="lbl" style="font-weight:600">Composite</div><div class="val">6.0</div>
   <div class="track"><div class="fill" style="width:60%;background:var(--deep)"></div></div>
   <div class="ev">Growth 22 · Valuation 18 · Profitability 16 · Execution 11 · Risk 10 · House signals 10 · Regime 9 · Driver independence 4</div></div>
@@ -499,7 +499,7 @@ Structural risks that cannot resolve inside the window are marked as context.</p
     <div class="find-item"><svg viewBox="0 0 40 20" width="24" height="12" fill="none" stroke="#B42318" stroke-width="1.8" stroke-linecap="round" style="margin-top:6px;flex:none"><path d="M6 11 c-3 0 -3 -5 0 -5 c2 0 2 -3 5 -3 c3 0 4 3 4 5 h14 c2 0 3 -1 4 -3"/><path d="M13 12 h16"/></svg>
 <div class="txt"><b>Peer read-through in January.</b> Wave-season commentary from peers — Royal Caribbean’s Q4 is expected in late January — will be compared with Carnival’s −0.9% Q1 yield guide. A peer citing softer close-in pricing would test the $29 floor.</div></div>
     <div class="find-item"><svg viewBox="0 0 40 20" width="24" height="12" fill="none" stroke="#B42318" stroke-width="1.8" stroke-linecap="round" style="margin-top:6px;flex:none"><path d="M6 11 c-3 0 -3 -5 0 -5 c2 0 2 -3 5 -3 c3 0 4 3 4 5 h14 c2 0 3 -1 4 -3"/><path d="M13 12 h16"/></svg>
-<div class="txt"><b>Mean-reversion after the jump.</b> The stock sits in Quiet range with Persistency at −0.76; over the past year that state has faded sharp moves. A 6.5% gap on three times normal volume is the kind of move this regime tends to give back partly.</div></div>
+<div class="txt"><b>Mean-reversion after the jump.</b> The stock sits in Quiet range with Persistency at −0.76; over the past year that state has faded sharp moves. A 6.5% jump on three times normal volume is the kind of move this regime tends to give back partly.</div></div>
   </div>
   <div class="find-col">
     <div class="case-head"><span class="dot" style="width:8px;height:8px;background:var(--neu);flex:none"></span><span style="font-family:var(--serif);font-size:18px;font-weight:700;color:var(--neu)">Structural context</span></div>
@@ -627,7 +627,7 @@ published by 20 Dec; the pre-print round was overwhelmingly upward.</p>
 <tbody>
 <tr><td>January 2027</td><td>Industry</td><td>Wave season — the peak booking months; Carnival enters with nearly two-thirds of 2027 booked.</td><td><span class="badge b-accent">Yes</span></td></tr>
 <tr><td>mid-Jan 2027</td><td>Market</td><td>Q4 S&amp;P 500 earnings season opens; first read on consumer spending into 2027.</td><td><span class="badge b-accent">Yes</span></td></tr>
-<tr><td>28 Dec 2026</td><td>House model</td><td>Gap-state exit session: range 58% between $29.66 and $32.78; reversal below $29.66 at 31%.</td><td><span class="badge b-accent">Yes</span></td></tr>
+<tr><td>28 Dec 2026</td><td>House model</td><td>Impact-state exit session: range 58% between $29.66 and $32.78; reversal below $29.66 at 31%.</td><td><span class="badge b-accent">Yes</span></td></tr>
 <tr><td>15 Jan 2027</td><td>House model</td><td>FLUT pair relation horizon: spread expected at +0.073 from +0.141.</td><td><span class="badge b-accent">Yes</span></td></tr>
 <tr><td>late Jan 2027</td><td>Royal Caribbean</td><td>Q4 2026 results expected (last year 29 Jan); 2027 yield guide is the read-across.</td><td><span class="badge b-neu">Edge</span></td></tr>
 <tr><td>18 Dec 2026</td><td>Carnival 8-K</td><td>Q4 adj. EPS $0.24 vs $0.22; revenue $6.46B; dividend +33% to $0.20; FY27 adj. EPS ~$2.50.</td><td><span class="badge b-neu">Priced</span></td></tr>
@@ -808,7 +808,7 @@ Source: <i>regime cache</i> — the freshest local series. As of 18 Dec 2026 —
 <h3 class="sub">10.2 — Current regime read</h3>
 <table><thead><tr><th>Measure</th><th class="num">Current</th><th class="num">Mean</th><th class="num">Std dev</th><th class="num">Min</th><th class="num">Max</th><th class="num">Percentile</th><th>Interpretation</th></tr></thead>
 <tbody><tr><td>Persistency</td><td class="num">−0.761</td><td class="num">−0.010</td><td class="num">0.554</td><td class="num">−0.885</td><td class="num">0.875</td><td class="num">19.5</td><td class="comment">Strong mean-reverting: moves have tended to reverse, not extend</td></tr>
-<tr><td>Volatility</td><td class="num">−0.393</td><td class="num">−0.101</td><td class="num">0.394</td><td class="num">−0.836</td><td class="num">0.618</td><td class="num">27.9</td><td class="comment">Subdued: below the year’s average despite the 6.5% gap</td></tr></tbody></table>
+<tr><td>Volatility</td><td class="num">−0.393</td><td class="num">−0.101</td><td class="num">0.394</td><td class="num">−0.836</td><td class="num">0.618</td><td class="num">27.9</td><td class="comment">Subdued: below the year’s average despite the 6.5% jump</td></tr></tbody></table>
 <p class="caption"><b>Mean, std dev, min, max and percentile cover the trailing year —
 18 Dec 2025 to 18 Dec 2026, 262 observations.</b>
 Current is the latest reading. Currently in Q3 Quiet range, held 29 consecutive periods.
@@ -1009,7 +1009,7 @@ outside its coverage says so instead of being dropped. Section 02 scores these t
   <span class="chip on">Read-across<span class="d">18 Dec</span></span>
   <span class="chip on">Peer reaction<span class="d">18 Dec · 381 peers</span></span>
   <span class="chip">Drift<span class="d">not covered</span></span>
-  <span class="chip on">Gap states<span class="d">18 Dec · model 1.0.0</span></span>
+  <span class="chip on">Impact states<span class="d">18 Dec · model 1.0.0</span></span>
   <span class="chip">Release model<span class="d">not covered</span></span>
   <span class="chip on">Pairs<span class="d">74 relations</span></span>
   <span class="chip on">Prior coverage<span class="d">1 report</span></span>
@@ -1080,19 +1080,19 @@ which the synthesis uses, span it. A single release spreads −18.8 … +20.8%. 
 <h3 class="sub">13.3 — Post-earnings drift</h3>
 <div class="na">Not covered. The drift estimates cover 46 tickers that released between 8 and 17 December 2026 — this week and last
 on the run date. CCL released on 18 December, after the latest run; the next weekly run will include it.</div>
-<h3 class="sub">13.4 — Gap states · 5 sessions after the release</h3>
+<h3 class="sub">13.4 — Impact states · 5 sessions after the release</h3>
 <div class="tbl-2col">
 <div><table><thead><tr><th>State at exit</th><th class="num">Probability</th><th class="num">Base rate</th><th class="num">vs base</th><th class="num">Level</th></tr></thead>
 <tbody><tr><td>Continuation</td><td class="num">10.8%</td><td class="num">16.9%</td><td class="num">−6.2 pp</td><td class="num">above $32.78</td></tr><tr><td><b>Range</b> <span class="badge b-accent">Most likely</span></td><td class="num">58.2%</td><td class="num">44.3%</td><td class="num">+14.0 pp</td><td class="num">$29.66 – $32.78</td></tr><tr><td>Reversal</td><td class="num">31.0%</td><td class="num">38.8%</td><td class="num">−7.8 pp</td><td class="num">below $29.66</td></tr></tbody></table></div>
 <div><div class="eyebrow" style="margin-bottom:12px">This release vs the model's base rates</div>
 <div class="chart-band" style="height:150px"><canvas id="gapStates"></canvas></div></div>
 </div>
-<table style="margin-top:24px"><thead><tr><th>Release</th><th>Gap</th><th class="num">Prev close</th><th class="num">30-min high / low</th><th class="num">Gap 30m</th><th class="num">Close 30m</th><th>Exit session</th><th class="num">Close now</th><th>Now reads</th></tr></thead>
+<table style="margin-top:24px"><thead><tr><th>Release</th><th>Impact</th><th class="num">Prev close</th><th class="num">30-min high / low</th><th class="num">Impact 30m</th><th class="num">Close 30m</th><th>Exit session</th><th class="num">Close now</th><th>Now reads</th></tr></thead>
 <tbody><tr><td>18 Dec 09:15</td><td>Up</td><td class="num">$29.34</td><td class="num">$31.22</td>
 <td class="num">+6.4%</td><td class="num">+4.3%</td><td>28 Dec (est.)</td>
 <td class="num">$31.25</td><td>range · +0.1% vs the 30-min high</td></tr></tbody></table>
 <p class="caption">For releases whose first 30 minutes moved 5% or more from the pre-release close: the probability that the
-VWAP of the 5th session after the release — 28 Dec, Christmas skipped — ends 5%+ above the 30-minute high in the gap's direction
+VWAP of the 5th session after the release — 28 Dec, Christmas skipped — ends 5%+ above the 30-minute high in the impact's direction
 (<b>continuation</b>), within 5% of it (<b>range</b>) or 5%+ back below it (<b>reversal</b>). Levels are the 30-minute high ± 5% and are drawn
 on the 30-day price chart; the close sits +4.9% from the continuation level and −5.1% from the reversal level.
 Base rates are the training set's, recency-weighted. Model 1.0.0, trained 20 Dec 2026 on 33,690 releases
@@ -1100,7 +1100,7 @@ Base rates are the training set's, recency-weighted. Model 1.0.0, trained 20 Dec
 (1,549 releases); live rows reproduce the training rows' call in 100% of a 30-release parity sample.
 CCL was scored on replay on 20 Dec by a model whose training data end on 10 Dec. "Now reads" = the state if the exit were at the last close.</p>
 <details class="more"><summary>Scored releases for CCL and the model's calibration</summary>
-<table><thead><tr><th>Release</th><th>Gap</th><th class="num">Continuation</th><th class="num">Range</th><th class="num">Reversal</th><th>Most likely</th><th>Exit</th><th>Realised</th></tr></thead>
+<table><thead><tr><th>Release</th><th>Impact</th><th class="num">Continuation</th><th class="num">Range</th><th class="num">Reversal</th><th>Most likely</th><th>Exit</th><th>Realised</th></tr></thead>
 <tbody><tr><td>18 Dec 09:15</td><td>Up +6.4%</td><td class="num">10.8%</td><td class="num">58.2%</td><td class="num">31.0%</td><td>range</td><td>28 Dec (est.)</td><td>pending</td></tr></tbody></table>
 <table style="margin-top:24px"><thead><tr><th>State</th><th>Predicted band</th><th class="num">Releases</th><th class="num">Mean predicted</th><th class="num">Realised</th></tr></thead>
 <tbody><tr><td>Continuation</td><td>[0.0, 0.1)</td><td class="num">511</td><td class="num">7.1%</td><td class="num">8.2%</td></tr><tr><td>Continuation</td><td>[0.1, 0.2)</td><td class="num">665</td><td class="num">14.3%</td><td class="num">22.7%</td></tr><tr><td>Continuation</td><td>[0.2, 0.3)</td><td class="num">277</td><td class="num">24.3%</td><td class="num">31.8%</td></tr><tr><td>Continuation</td><td>[0.3, 0.4)</td><td class="num">82</td><td class="num">33.6%</td><td class="num">25.6%</td></tr><tr><td>Range</td><td>[0.2, 0.3)</td><td class="num">215</td><td class="num">26.5%</td><td class="num">23.7%</td></tr><tr><td>Range</td><td>[0.3, 0.4)</td><td class="num">417</td><td class="num">35.3%</td><td class="num">30.9%</td></tr><tr><td>Range</td><td>[0.4, 0.5)</td><td class="num">403</td><td class="num">45.0%</td><td class="num">47.1%</td></tr><tr><td>Range</td><td>[0.5, 0.6)</td><td class="num">306</td><td class="num">54.6%</td><td class="num">47.1%</td></tr><tr><td>Range</td><td>[0.6, 0.7)</td><td class="num">175</td><td class="num">64.5%</td><td class="num">62.9%</td></tr><tr><td>Reversal</td><td>[0.1, 0.2)</td><td class="num">53</td><td class="num">17.7%</td><td class="num">18.9%</td></tr><tr><td>Reversal</td><td>[0.2, 0.3)</td><td class="num">304</td><td class="num">26.1%</td><td class="num">26.3%</td></tr><tr><td>Reversal</td><td>[0.3, 0.4)</td><td class="num">532</td><td class="num">34.5%</td><td class="num">34.4%</td></tr><tr><td>Reversal</td><td>[0.4, 0.5)</td><td class="num">251</td><td class="num">44.7%</td><td class="num">35.1%</td></tr><tr><td>Reversal</td><td>[0.5, 0.6)</td><td class="num">270</td><td class="num">54.5%</td><td class="num">53.0%</td></tr><tr><td>Reversal</td><td>[0.6, 0.7)</td><td class="num">90</td><td class="num">64.6%</td><td class="num">58.9%</td></tr><tr><td>Reversal</td><td>[0.7, 0.8)</td><td class="num">48</td><td class="num">72.8%</td><td class="num">68.8%</td></tr></tbody></table>
@@ -1215,7 +1215,7 @@ published reports +30.9% vs SPX −3.7% since 31 Jul 2026 (short series, oversta
 <tbody><tr class="t-pos"><td>House forecast vs Street</td><td>EPS +24.4 pp, revenue +11.6 pp vs Street — before the print</td><td class="num">0.20</td><td><span class="badge b-pos">Bullish</span></td></tr>
 <tr class="t-neu"><td>Peer-reaction overlay</td><td>Implied 28d at consensus +2.2% (90% band spans zero)</td><td class="num">0.15</td><td><span class="badge b-neu">Neutral</span></td></tr>
 <tr class="grey"><td>Post-earnings drift</td><td>Not covered</td><td class="num">—</td><td>—</td></tr>
-<tr class="t-neu"><td>Gap-state model</td><td>Up gap +6.4%: continuation 11% · range 58% · reversal 31% — both tails below base, a range call</td><td class="num">0.15</td><td><span class="badge b-neu">Neutral</span></td></tr>
+<tr class="t-neu"><td>Impact-state model</td><td>Impact up +6.4%: continuation 11% · range 58% · reversal 31% — both tails below base, a range call</td><td class="num">0.15</td><td><span class="badge b-neu">Neutral</span></td></tr>
 <tr class="grey"><td>Post-release model</td><td>Not covered</td><td class="num">—</td><td>—</td></tr>
 <tr class="t-neg"><td>Value-chain read-across</td><td>Peer groups’ mean return entering 1h after: −1.13%</td><td class="num">0.10</td><td><span class="badge b-neg">Bearish</span></td></tr>
 <tr class="t-neg"><td>Pair relation</td><td>FLUT (absolute, 4/4): spread +0.141 → +0.073</td><td class="num">0.10</td><td><span class="badge b-neg">Bearish</span></td></tr></tbody></table>
@@ -1225,7 +1225,7 @@ signals score 5.0/10 = 5 + 4 × weighted net direction over 0.70 of the weight; 
 counts half (net −0.14 over 0.70).</p>
 <p class="takeaway">The house models lean slightly against the fundamental case. The forecast gap that looked bullish going in was only
 half right; the value chain and the strongest pair relation both point to CCL lagging; and the peer overlay is positive but not
-significant from the pre-release entry. The gap-state model, the one house model built on the print itself, calls a range for the 28 Dec
+significant from the pre-release entry. The impact-state model, the one house model built on the print itself, calls a range for the 28 Dec
 exit — the same call as the verdict. Drift and the release model have not yet scored the release.</p>
 <details class="more"><summary>How to read the house analytics</summary>
 <dl class="glossary">
@@ -1302,7 +1302,7 @@ shifted to the soft first half and to fuel.</p>
     1 · Prices, market capitalisations and reference data from the desk’s market-data provider; daily closes from the desk’s local bar store. Last completed session 18 Dec 2026 close.<br>
     2 · Financial statements from Carnival’s Q1–Q4 FY26 and Q4 FY25 earnings releases and its 18 Dec 2026 8-K; peer figures from their Q3 2026 releases; analyst targets and insider filings from public reports.<br>
     3 · Persistency, Volatility and Market/Sector Driver series from the desk’s local regime data (<i>regime cache, Market regimes daily and hourly, Market Drivers, Sector Drivers</i>), as of 18 Dec 2026, 0 trading days behind this report date.<br>
-    3b · Volatility Farm house analytics (section 13): forecast and read-across 18 Dec, gap states 18 Dec (model 1.0.0, trained 20 Dec on releases to 10 Dec, scored on replay), peer-reaction overlay 18 Dec, pairs 18 Dec, market backdrop 18 Dec 23:00, driver levels 18 Dec, prior coverage 30 Sep, desk record 17 Dec; datasets that do not cover CCL: post-earnings drift, post-release model.<br>
+    3b · Volatility Farm house analytics (section 13): forecast and read-across 18 Dec, impact states 18 Dec (model 1.0.0, trained 20 Dec on releases to 10 Dec, scored on replay), peer-reaction overlay 18 Dec, pairs 18 Dec, market backdrop 18 Dec 23:00, driver levels 18 Dec, prior coverage 30 Sep, desk record 17 Dec; datasets that do not cover CCL: post-earnings drift, post-release model.<br>
     4 · Figures marked with a superscript <i>e</i>, "~" or "est." are derived rather than reported: fuel sensitivity per share, PEG, share of explained variance, peer report dates, EV, ratios computed from period-end balances.<br>
     5 · This report evaluates the likely outcome over the next 10–30 days from 18 Dec 2026. Regime and driver statistics are descriptive of their stated windows and are not predictions.<br>
     6 · This is an analytical document, not investment advice.
@@ -1367,7 +1367,7 @@ const axis = (fmt) => ({
 const tip = {backgroundColor:'#fff',borderColor:HAIR,borderWidth:1,titleColor:INK,bodyColor:INK,
              titleFont:{family:MONO,size:10},bodyFont:{family:MONO,size:11},padding:10,displayColors:false};
 
-/* horizontal price levels (gap-state continuation / 30-min high / reversal), labelled at the right edge */
+/* horizontal price levels (impact-state continuation / 30-min high / reversal), labelled at the right edge */
 const levelLines = (levels) => ({id:'levelLines',afterDatasetsDraw(c){
   if(!levels) return; const{ctx,chartArea:{left,right},scales:{y}}=c;
   levels.forEach(([v,lab,col])=>{const py=y.getPixelForValue(v); ctx.save();
@@ -1517,7 +1517,7 @@ new Chart(document.getElementById('peerReaction'),{type:'bar',
     scales:{x:{type:'linear',...axis(v=>v+'%'),grid:{color:c=>c.tick.value===0?INK:HAIR}},
       y:{type:'category',...axis(),grid:{display:false}}}}});
 
-/* ── section 13.4 · gap states — this release vs base rates, 100% stacked ── */
+/* ── section 13.4 · impact states — this release vs base rates, 100% stacked ── */
 if(!GS){ noData('gapStates','Not covered — see the note above.'); } else
 new Chart(document.getElementById('gapStates'),{type:'bar',
   data:{labels:['This release','Base rate'],datasets:['Continuation','Range','Reversal'].map((n,i)=>({
