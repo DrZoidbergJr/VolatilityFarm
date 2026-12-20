@@ -6,10 +6,25 @@
     "og_image": "/og-image.png"
   },
   "hero": [
-    "micron-technology-inc-2026-12-18",
-    "accenture-plc-2026-12-18"
+    "carnival-corporation-2026-12-18"
   ],
   "reports": [
+    {
+      "slug": "carnival-corporation-2026-12-18",
+      "ticker": "CCL",
+      "company": "Carnival Corporation & plc",
+      "date": "2026-12-18",
+      "headline": "Carnival’s dividend paid for the print-day jump; a soft 2027 guide and oil keep it in a range",
+      "dek": "A 33% dividend increase, leverage down to 3.1× and record deposits lifted the shares 6.5% to $31.25 on 18 December, within 6% of the 52-week closing high. But the FY27 guide of about $2.50 sits below the ~$2.57 consensus and Q1 is guided to $0.07 against $0.10, while tanker attacks have pushed Brent back to about $88. With the stock in a strongly mean-reverting regime, over the next 10–30 days a $29–34 range is likelier than a breakout; wave-season booking commentary and fuel decide which edge gets tested.",
+      "tag": "Companies",
+      "sections": 17,
+      "href": "reports/carnival-corporation-2026-12-18.htm",
+      "more_reports": [
+        "accenture-plc-2026-12-18",
+        "micron-technology-inc-2026-12-18",
+        "jabil-inc-2026-12-17"
+      ]
+    },
     {
       "slug": "micron-technology-inc-2026-12-18",
       "ticker": "MU",
@@ -37,9 +52,9 @@
       "sections": 16,
       "href": "reports/accenture-plc-2026-12-18.htm",
       "more_reports": [
+        "carnival-corporation-2026-12-18",
         "micron-technology-inc-2026-12-18",
-        "jabil-inc-2026-12-17",
-        "oracle-corporation-2026-12-15"
+        "jabil-inc-2026-12-17"
       ]
     },
     {
