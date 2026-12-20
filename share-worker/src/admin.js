@@ -24,10 +24,14 @@ function b64url(bytes) {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-// Delivered links must point at the site itself: https, volatilityfarm.com or www., no login part or custom port.
+// Delivered links must point at the site itself (volatilityfarm.com or www.), or at this Worker's share links
+// (/r/<report slug>, /s/<snapshot id>); always https, with no login part or custom port.
 const SITE_HOSTS = ['volatilityfarm.com', 'www.volatilityfarm.com'];
+const SHARE_HOST = 'vf-share.volatilityfarm.workers.dev';
+const SHARE_PATH_RE = /^\/(r\/[a-z0-9-]+(\.htm)?|s\/[A-Za-z0-9]+(\.png)?)$/;
 function siteLink(u) {
-  return u.protocol === 'https:' && SITE_HOSTS.includes(u.hostname) && !u.username && !u.password && !u.port;
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+  return SITE_HOSTS.includes(u.hostname) || (u.hostname === SHARE_HOST && SHARE_PATH_RE.test(u.pathname));
 }
 
 function configured(env) { return !!(env.ADMIN_PASSWORD && env.ADMIN_TOTP_SECRET); }
@@ -204,7 +208,7 @@ select.field,input.field{min-height:34px;padding:6px 8px}
 <tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No requests match.</div></div>
 <p class="sub" style="margin-top:12px">A request is covered once every ticker has a report dated on or after the day it came in. Ticker colours: <span class="chip c-after">new report</span>
 <span class="chip c-before">earlier report only</span> <span class="chip c-none">no report</span>. Status, delivered URL and notes save as you change them;
-delivered URLs must be volatilityfarm.com links, and pasting one also marks a new or accepted request as delivered.</p>
+delivered URLs must be volatilityfarm.com links or its share links, and pasting one also marks a new or accepted request as delivered.</p>
 </main>
 <script type="application/json" id="data">${data}</script>
 <script nonce="${nonce}">
@@ -304,7 +308,10 @@ delivered URLs must be volatilityfarm.com links, and pasting one also marks a ne
       function isLink(v) {
         var u;
         try { u = new URL(String(v || '')); } catch (e) { return false; }
-        return u.protocol === 'https:' && (u.hostname === 'volatilityfarm.com' || u.hostname === 'www.volatilityfarm.com') && !u.username && !u.password && !u.port;
+        if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+        if (u.hostname === 'volatilityfarm.com' || u.hostname === 'www.volatilityfarm.com') return true;
+        var share = u.pathname.indexOf('/r/') === 0 || u.pathname.indexOf('/s/') === 0;
+        return u.hostname === 'vf-share.volatilityfarm.workers.dev' && share && u.pathname.length > 3;
       }
       function showOpen() {
         var ok = isLink(r.delivered_url);
@@ -314,7 +321,7 @@ delivered URLs must be volatilityfarm.com links, and pasting one also marks a ne
       showOpen();
       link.addEventListener('change', function () {
         var v = link.value.trim();
-        if (v && !isLink(v)) { link.style.borderColor = '#B42318'; alert('Only links to https://volatilityfarm.com can be saved.'); return; }
+        if (v && !isLink(v)) { link.style.borderColor = '#B42318'; alert('Only volatilityfarm.com links and its share links (vf-share…/r/ or /s/) can be saved.'); return; }
         var body = { id: r.id, delivered_url: v };
         // A delivered link on a request still in progress means it's done.
         if (v && (r.status === 'new' || r.status === 'accepted')) body.status = 'delivered';
@@ -423,7 +430,7 @@ export async function handleAdmin(request, env, url) {
       const raw = String(body.delivered_url || '').trim();
       if (raw) {
         try { link = new URL(raw); } catch (e) { return apiJson({ error: 'That is not a valid URL.' }, 400); }
-        if (!siteLink(link) || raw.length > 1000) return apiJson({ error: 'Only https://volatilityfarm.com links can be saved.' }, 400);
+        if (!siteLink(link) || raw.length > 1000) return apiJson({ error: 'Only volatilityfarm.com links and its share links can be saved.' }, 400);
       }
     }
     if (body.status !== undefined) {
