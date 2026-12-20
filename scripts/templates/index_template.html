@@ -35,7 +35,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Libre+Franklin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <script src="/assets/chart-81ffafe13c37.min.js"></script>
+  <script src="/assets/chart-81ffafe13c37.min.js" defer></script>
   <style>
     *, ::before, ::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
@@ -55,6 +55,7 @@
     .vf-sticky1 { left: 0; width: 60px; min-width: 60px; max-width: 60px; }
     .vf-sticky2 { left: 60px; }
     #archive-search:focus, #drift-search:focus { outline: 2px solid #8B5CF6; outline-offset: 1px; }
+    .vf-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
     .vf-delta-row { cursor: pointer; }
     .vf-delta-row:hover { background: #FAF8FE; }
     .vf-delta-row:focus-visible { outline: 2px solid #8B5CF6; outline-offset: -2px; }
@@ -201,10 +202,11 @@ All reports
 <iframe id="reading-iframe" src="" title="" style="width:100%;height:calc(100vh - 192px);min-height:560px;border:none;display:block;background:#ffffff"></iframe>
 </div>
 <div id="browsing-view" style="display:flex;flex-direction:column">
+<h1 class="vf-sr-only">Volatility Farm: independent post-earnings stock research, earnings calendar, post-earnings drift and market regimes</h1>
 <div id="top" style="padding:clamp(56px,7vw,88px) clamp(24px,6vw,96px) clamp(48px,6vw,80px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:36px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">01</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Latest</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Latest</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -215,7 +217,7 @@ All reports
 <div id="calendar" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:28px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">02</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Calendar</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Calendar</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -245,7 +247,7 @@ All reports
 <div id="regimes" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:28px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">03</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Market Regimes</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Market Regimes</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -300,7 +302,7 @@ All reports
 <div id="drivers" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:28px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">04</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Drivers</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Drivers</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -320,7 +322,7 @@ All reports
 <div id="drift" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:28px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">05</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Drift</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Drift</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -356,7 +358,7 @@ All reports
 <div id="delta" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:28px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">06</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Delta</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Delta</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -438,7 +440,7 @@ All reports
 <div id="performance" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:28px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">07</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Performance</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Performance</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -463,7 +465,7 @@ All reports
 <div id="reports" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:28px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">08</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">Archive</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">Archive</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -481,7 +483,7 @@ All reports
 <div id="method" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:36px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">09</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">How the reports are made</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">How the reports are made</h2>
 <span style="flex:1;height:1px;background:#EAE2F6"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
@@ -518,7 +520,7 @@ All reports
 <div id="about" style="background:#FAF8FE;border-bottom:1px solid #EAE2F6;padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px)">
 <div style="display:flex;align-items:center;gap:18px;margin-bottom:36px">
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#6D28D9">10</span>
-<span style="font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em">About us</span>
+<h2 style="margin:0;font-family:'Libre Baskerville',serif;font-size:clamp(20px,2vw,24px);font-weight:700;letter-spacing:-0.01em;line-height:normal">About us</h2>
 <span style="flex:1;height:1px;background:#DCCEF4"></span>
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#DCCEF4"></span>

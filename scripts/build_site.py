@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Generate index.html, sitemap.xml, llms.txt, feed.xml, and per-report
-prev/next nav from reports/manifest.json.
+"""Generate index.html, sitemap.xml, llms.txt, llms-full.txt, feed.xml, a Markdown copy of
+every report (reports/<slug>.md), and per-report prev/next nav and JSON-LD from
+reports/manifest.json.
 
 reports/manifest.json is the single source of truth for "list every
 report" data. Before this script existed (and before index.html was a
@@ -32,6 +33,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from report_markdown import report_to_markdown  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST_PATH = os.path.join(ROOT, "reports", "manifest.json")
 TEMPLATE_DIR = os.path.join(ROOT, "scripts", "templates")
@@ -41,6 +45,8 @@ INDEX_OUT_PATH = os.path.join(ROOT, "index.html")
 SITEMAP_OUT_PATH = os.path.join(ROOT, "sitemap.xml")
 LLMS_OUT_PATH = os.path.join(ROOT, "llms.txt")
 FEED_OUT_PATH = os.path.join(ROOT, "feed.xml")
+LLMS_FULL_OUT_PATH = os.path.join(ROOT, "llms-full.txt")
+LLMS_FULL_COUNT = 10   # newest reports in llms-full.txt; every report also has its own .md
 REPORTS_DIR = os.path.join(ROOT, "reports")
 
 
@@ -67,7 +73,7 @@ def build_sitemap(manifest):
     reports = manifest["reports"]
     hero_slugs = set(manifest["hero"])
 
-    latest_date = max(r["date"] for r in reports) if reports else \
+    latest_date = max(r.get("modified", r["date"]) for r in reports) if reports else \
         datetime.date.today().isoformat()
 
     lines = [
@@ -85,7 +91,7 @@ def build_sitemap(manifest):
         lines += [
             "  <url>",
             f"    <loc>{base}/{r['href']}</loc>",
-            f"    <lastmod>{r['date']}</lastmod>",
+            f"    <lastmod>{r.get('modified', r['date'])}</lastmod>",
             "    <changefreq>monthly</changefreq>",
             f"    <priority>{priority}</priority>",
             "  </url>",
@@ -113,10 +119,46 @@ def build_llms_txt(manifest):
     lines = []
     for r in reports_sorted:
         date_human = format_date_human(r["date"])
-        lines.append(f"- [{r['company']} - {date_human}]({base}/{r['href']}): {r['dek']}")
+        lines.append(f"- [{r['company']} ({r['ticker']}) - {date_human}]({base}/{r['href']}): {r['dek']} "
+                     f"Markdown: {base}/reports/{r['slug']}.md")
     reports_block = "\n".join(lines)
 
     return template.replace("{{REPORTS}}", reports_block)
+
+
+def build_report_markdown(manifest):
+    """{slug: Markdown} for every report: the report's text for LLM readers (charts are not carried over)."""
+    base = manifest["site"]["base_url"]
+    out = {}
+    for r in manifest["reports"]:
+        fn = os.path.join(REPORTS_DIR, r["slug"] + ".htm")
+        if not os.path.exists(fn):
+            continue
+        with open(fn, "r", encoding="utf-8") as f:
+            html = f.read()
+        meta = {
+            "title": f"{r['company']} ({r['ticker']}) - short-term view, {format_date_human(r['date'])}",
+            "url": f"{base}/{r['href']}",
+            "ticker": r["ticker"],
+            "company": r["company"],
+            "date": r["date"],
+            "verdict": report_verdict(r) or "",
+            "dek": r["dek"],
+        }
+        out[r["slug"]] = report_to_markdown(html, meta)
+    return out
+
+
+def build_llms_full(manifest, markdown):
+    base = manifest["site"]["base_url"]
+    newest = sorted(manifest["reports"], key=lambda r: r["date"], reverse=True)[:LLMS_FULL_COUNT]
+    head = (f"# Volatility Farm - full text of the {len(newest)} newest reports\n\n"
+            f"> {manifest['site']['tagline']}\n\n"
+            f"Each report below is a plain-text copy of the page it names as Canonical; charts are not included. "
+            f"Every report, including older ones, has its own Markdown copy listed in {base}/llms.txt. "
+            f"Reports are informational research, not investment advice.\n")
+    parts = [markdown[r["slug"]] for r in newest if r["slug"] in markdown]
+    return head + "\n---\n\n" + "\n---\n\n".join(parts)
 
 
 # ---------------------------------------------------------------------
@@ -183,6 +225,8 @@ def build_jsonld(manifest):
             "name": site["name"],
             "url": f"{base}/",
             "description": site["tagline"],
+            "logo": {"@type": "ImageObject", "url": f"{base}/favicon.svg"},
+            "sameAs": ["https://x.com/Volatility_farm"],
         },
         {
             "@type": "WebSite",
@@ -283,7 +327,7 @@ def card_html(r, highlighted):
 <span style="font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:{tag_color};background:{tag_bg};border-radius:2px;padding:5px 9px">{tag_label}</span>
 <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7A6191">{date_human} &middot; {esc_html(r['tag'])}</span>
 </div>
-<h2 style="font-family:'Libre Baskerville',serif;font-weight:400;font-size:clamp(22px,2.4vw,28px);line-height:1.3;margin:0;text-wrap:pretty">{headline}</h2>
+<h3 style="font-family:'Libre Baskerville',serif;font-weight:400;font-size:clamp(22px,2.4vw,28px);line-height:1.3;margin:0;text-wrap:pretty">{headline}</h3>
 <p style="font-size:15px;line-height:1.75;color:#453059;margin:0;text-wrap:pretty">{dek}</p>
 <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:4px">
 <a href="{href}" data-title="{ticker} &middot; {company}" class="report-link vf-read-btn" style="font-family:'Libre Franklin',sans-serif;font-weight:500;font-size:14px;background:{cta_bg};color:#ffffff;border-radius:3px;padding:13px 24px;min-height:44px;display:flex;align-items:center;cursor:pointer">Read report</a>
@@ -367,6 +411,38 @@ def build_archive_html(manifest):
 PAGER_START = "<!-- PAGER START -->"
 PAGER_END = "<!-- PAGER END -->"
 RSS_LINK = '<link rel="alternate" type="application/rss+xml" title="Volatility Farm" href="/feed.xml">'
+REPORT_LD_RE = re.compile(r'<script type="application/ld\+json">.*?</script>', re.S)
+OG_IMAGE_RE = re.compile(r'<meta property="og:image" content="([^"]+)">')
+
+
+def report_jsonld(r, base, content):
+    """The report's schema.org AnalysisNewsArticle, built from the manifest so it is always valid JSON and the same
+    shape for every report (hand-written blocks broke on unescaped quotes)."""
+    url = f"{base}/{r['href']}"
+    og = OG_IMAGE_RE.search(content)
+    data = {
+        "@context": "https://schema.org",
+        "@type": "AnalysisNewsArticle",
+        "headline": r["headline"],
+        "description": r["dek"],
+        "image": og.group(1) if og else f"{base}/og-image.png",
+        "datePublished": r["date"],
+        "dateModified": r.get("modified", r["date"]),
+        "url": url,
+        "mainEntityOfPage": url,
+        "inLanguage": "en",
+        "isAccessibleForFree": True,
+        "author": {"@type": "Organization", "name": "Volatility Farm", "url": f"{base}/"},
+        "publisher": {"@id": f"{base}/#organization", "@type": "Organization", "name": "Volatility Farm", "url": f"{base}/"},
+        "isPartOf": {"@id": f"{base}/#website"},
+        "about": {"@type": "Corporation", "name": r["company"], "tickerSymbol": r["ticker"]},
+    }
+    json_str = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return f'<script type="application/ld+json">{json_str}</script>'
+
+
+def md_link(r):
+    return f'<link rel="alternate" type="text/markdown" href="/reports/{r["slug"]}.md" title="This report as Markdown">'
 
 
 def build_pager_html(prev_r, next_r):
@@ -424,6 +500,15 @@ def update_report_pagers(manifest):
             if idx2 != -1:
                 line_end = new_content.find("\n", idx2)
                 new_content = new_content[:line_end + 1] + RSS_LINK + "\n" + new_content[line_end + 1:]
+
+        base = manifest["site"]["base_url"]
+        ld = report_jsonld(r, base, new_content)
+        if REPORT_LD_RE.search(new_content):
+            new_content = REPORT_LD_RE.sub(lambda m: ld, new_content, count=1)
+        else:
+            print(f"WARN: no JSON-LD block in {fn}", file=sys.stderr)
+        if md_link(r) not in new_content and RSS_LINK in new_content:
+            new_content = new_content.replace(RSS_LINK, RSS_LINK + "\n" + md_link(r), 1)
 
         if new_content != content:
             with open(fn, "w", encoding="utf-8", newline="") as f:
@@ -496,7 +581,20 @@ def main():
         print(f"SKIP index.html: {INDEX_TEMPLATE_PATH} not found yet", file=sys.stderr)
 
     updated = update_report_pagers(manifest)
-    print(f"updated pager nav in {len(updated)} report(s): {updated}")
+    print(f"updated pager nav / JSON-LD in {len(updated)} report(s): {updated}")
+
+    # After the pager pass, so the Markdown is built from the final report files.
+    markdown = build_report_markdown(manifest)
+    for slug, md in markdown.items():
+        path = os.path.join(REPORTS_DIR, slug + ".md")
+        old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+        if md != old:
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                f.write(md)
+    print(f"wrote {len(markdown)} report Markdown file(s)")
+    with open(LLMS_FULL_OUT_PATH, "w", encoding="utf-8", newline="\n") as f:
+        f.write(build_llms_full(manifest, markdown))
+    print(f"wrote {LLMS_FULL_OUT_PATH}")
 
 
 if __name__ == "__main__":

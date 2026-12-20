@@ -249,6 +249,33 @@ def check_structure(index_html):
     return passed
 
 
+def check_report_jsonld():
+    """Every report's JSON-LD parses and is an AnalysisNewsArticle with the fields search engines use. Invalid
+    JSON-LD is silently ignored by crawlers, so this is the only place it would surface."""
+    passed = True
+    required = ("headline", "description", "image", "datePublished", "url", "author", "publisher", "about")
+    files = sorted(glob.glob(os.path.join(ROOT, "reports", "*.htm")))
+    for fn in files:
+        with open(fn, encoding="utf-8") as f:
+            content = f.read()
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', content, re.S)
+        name = os.path.basename(fn)
+        if len(blocks) != 1:
+            passed = fail(f"{name}: {len(blocks)} JSON-LD blocks, expected 1")
+            continue
+        try:
+            data = json.loads(blocks[0])
+        except ValueError as err:
+            passed = fail(f"{name}: JSON-LD does not parse ({err}) -- run scripts/build_site.py")
+            continue
+        missing = [k for k in required if not data.get(k)]
+        if data.get("@type") != "AnalysisNewsArticle" or missing:
+            passed = fail(f"{name}: JSON-LD @type={data.get('@type')!r}, missing {missing}")
+    if passed:
+        ok(f"all {len(files)} report(s) have valid AnalysisNewsArticle JSON-LD")
+    return passed
+
+
 def main():
     ok_overall = True
 
@@ -279,6 +306,10 @@ def main():
 
     print("\n--- Double-escaped entities ---")
     if not check_double_escapes():
+        ok_overall = False
+
+    print("\n--- Report JSON-LD ---")
+    if not check_report_jsonld():
         ok_overall = False
 
     return ok_overall

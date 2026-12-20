@@ -216,15 +216,17 @@ async function handlePage(env, url, id) {
   return previewPage({ page, img: page + '.png', title, desc, target, linkText: 'Open the live chart on Volatility Farm' });
 }
 
-// Minimal page whose tags drive link previews; browsers are sent straight on to target.
-function previewPage({ page, img, title, desc, target, linkText }) {
+// Minimal page whose tags drive link previews; browsers are sent straight on to target. Search engines are asked not
+// to index it (it only exists to be shared); `canonical` names the real page when there is one (a report).
+function previewPage({ page, img, title, desc, target, linkText, canonical }) {
   const html = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${esc(page)}">
+<meta name="robots" content="noindex, follow">
+<link rel="canonical" href="${esc(canonical || page)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Volatility Farm">
 <meta property="og:title" content="${esc(title)}">
@@ -244,7 +246,7 @@ function previewPage({ page, img, title, desc, target, linkText }) {
 <p><a href="${esc(target)}">${esc(linkText)}</a></p>
 <script>location.replace(${JSON.stringify(target)});</script>
 </body></html>`;
-  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=3600', 'x-robots-tag': 'noindex, follow' } });
 }
 
 function fmtDate(iso) {
@@ -266,6 +268,7 @@ async function handleReport(env, url, slug) {
     img: env.SITE + '/assets/og/' + slug + '.png',
     title, desc,
     target: env.SITE + '/#' + href,
-    linkText: 'Read the report on Volatility Farm'
+    linkText: 'Read the report on Volatility Farm',
+    canonical: env.SITE + '/' + href
   });
 }

@@ -6,21 +6,26 @@ Volatility Farm publishes one research report per company shortly after its earn
 
 ## Site sections
 
-- [Calendar](https://volatilityfarm.com/#calendar): Upcoming and recent earnings dates for tracked tickers, with expected and realised price-impact statistics around the print.
-- [Market Regimes](https://volatilityfarm.com/#regimes): Persistency (mean-reverting vs trending) and volatility (calm vs volatile) regime scatter plots for SP500, inverse volatility, gold, and short/intermediate/long-term bond proxies, traced over the last 30 days.
-- [Performance](https://volatilityfarm.com/#performance): Realised performance of the portfolio implied by the published reports, benchmarked against SPX and VTI, with summary metrics (beta, alpha, Sharpe, Calmar, max drawdown, average position duration).
-- [Reports archive](https://volatilityfarm.com/#reports): Full chronological list of every published company report.
-- [Method](https://volatilityfarm.com/#method): How reports are built - scope-before-data, sourced tables, no investment advice, in-house analytics.
-- [About](https://volatilityfarm.com/#about): Who publishes this, coverage, community, and contact.
+- [Latest reports](https://volatilityfarm.com/#reports): The newest company report(s), with headline, summary and verdict (Bullish, Bearish or Mixed).
+- [Calendar](https://volatilityfarm.com/#calendar): Upcoming and recent earnings releases for tracked tickers: consensus (Street) EPS and revenue growth, the desk's own forecast, read-across from sector leaders and from companies up and down the value chain, and the returns of positioning before or 1h after the release.
+- [Market regimes](https://volatilityfarm.com/#regimes): US market breadth, plus Persistency (mean-reverting vs trending) and Volatility (calm vs volatile) regime maps from hourly data for the S&P 500, volatility, gold and short/intermediate/long-term bonds over the month to date.
+- [Market drivers](https://volatilityfarm.com/#drivers): The US market decomposed into five broad drivers (broad breadth, dollar, rates, value/small caps, risk), with each driver's latest value and daily change.
+- [Drift](https://volatilityfarm.com/#drift): Expected post-earnings drift (expected raw return) for recent releases over nine windows - entering 1h, 3h or 6h after the release and holding 1, 14 or 28 days - from full-history and recent-data estimates, ranked by the strongest window; plus, for releases that moved sharply in the first 30 minutes, the probability that the move continues, stays range-bound or reverses.
+- [Delta](https://volatilityfarm.com/#delta): Persistent statistical relations between each ticker and a basket of peers or supply-chain companies: the current spread, where it is expected to go, and the weights needed to trade it.
+- [Performance](https://volatilityfarm.com/#performance): Realised performance of the portfolio implied by the published reports, against the S&P 500 (SPX) and VTI, with beta, alpha, Sharpe, Calmar, maximum drawdown and average holding period.
+- [Reports archive](https://volatilityfarm.com/#reports): Every published company report, newest first, searchable by ticker or company.
+- [Method](https://volatilityfarm.com/#method): How reports are built - one question per report, scope before data, sourced tables, in-house analytics, independence.
+- [About](https://volatilityfarm.com/#about): Who publishes this, coverage (US equities), community and contact.
 
 ## Reports
 
-One short-term research report per company, published within a few days of its earnings release. Each covers the print itself, the market reaction, and the risks over the following 10-30 days.
+One short-term research report per company, published within a few days of its earnings release. Each covers the print itself, the market reaction, and the risks over the following 10-30 days. Links point to plain-text Markdown copies of each report; each copy names its canonical HTML page.
 
 {{REPORTS}}
 
 ## Optional
 
+- [Full text](https://volatilityfarm.com/llms-full.txt): Every report in full as one Markdown file.
 - [Sitemap](https://volatilityfarm.com/sitemap.xml): Machine-readable list of every URL on the site.
 - [RSS feed](https://volatilityfarm.com/feed.xml): Subscribe to new reports as they're published.
 - [Robots](https://volatilityfarm.com/robots.txt): Crawler access policy.

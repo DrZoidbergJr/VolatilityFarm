@@ -1,7 +1,21 @@
 User-agent: *
 Allow: /
 
+# AI assistants and answer engines are welcome to read and cite the research.
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+Allow: /
+
 Sitemap: https://volatilityfarm.com/sitemap.xml
 
-# LLM-readable site index (https://llmstxt.org)
-# llms.txt: https://volatilityfarm.com/llms.txt
+# LLM-readable site index (https://llmstxt.org): https://volatilityfarm.com/llms.txt
+# Full text of every report as Markdown: https://volatilityfarm.com/llms-full.txt
