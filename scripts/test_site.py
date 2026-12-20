@@ -355,116 +355,136 @@ def test_calendar(page, base_url):
     return passed
 
 
-def test_drift(page, base_url):
-    """The Drift table's column-to-CSV-key mapping is correct for every
-    entry/exit group (1h/3h/6h entry x 1d/14d/28d exit, F/L each) --
-    checked structurally against whatever rows
-    reports/drag_estimates.csv currently contains, not against any
-    specific ticker (the CSV's ticker set rotates)."""
-    passed = True
+DRIFT_ENTRIES = ["1h", "3h", "6h"]
+DRIFT_HOLDS = ["1d", "14d", "28d"]
+DRIFT_HOLD_LABEL = {"1d": "1 day", "14d": "14 days", "28d": "28 days"}
 
+
+def drift_summary(row):
+    """Python mirror of summarize() in assets/js/drift.js: the strongest of the nine windows by |average of F and L|,
+    and whether F and L agree in sign there (None when one is missing or zero)."""
+    def num(v):
+        try:
+            return float(v)
+        except (TypeError, ValueError):
+            return None
+    best = None
+    grid = {}
+    for e in DRIFT_ENTRIES:
+        for h in DRIFT_HOLDS:
+            f, l = num(row.get(f"{e}->{h} F")), num(row.get(f"{e}->{h} L"))
+            avg = (f + l) / 2 if f is not None and l is not None else (f if f is not None else l)
+            grid[(e, h)] = (avg, f, l)
+            if avg is not None and (best is None or abs(avg) > abs(best[2])):
+                best = (e, h, avg, f, l)
+    agree = None
+    if best and best[3] not in (None, 0) and best[4] not in (None, 0):
+        agree = (best[3] > 0) == (best[4] > 0)
+    return best, agree, grid
+
+
+def parse_signed_pct(text):
+    """'▲ +4.26%' / '−0.11%' -> float."""
+    t = text.replace("▲", "").replace("▼", "").replace("−", "-").replace("%", "").replace("+", "").strip()
+    return float(t)
+
+
+def test_drift(page, base_url):
+    """The ranked Drift table: every release's Expected drift, Best window and F/L flag match what the CSV gives
+    (strongest window by the average of F and L), rows are ranked by |drift|, an opened row's 3 x 3 grid holds the
+    nine averages, and the Strong only filter keeps only |drift| >= 2%. Checked against whatever releases
+    reports/drag_estimates.csv currently holds, never a named ticker."""
+    import csv
+    import io
     import urllib.request
+    passed = True
     csv_url = f"{base_url}/reports/drag_estimates.csv"
     try:
         with urllib.request.urlopen(csv_url, timeout=10) as resp:
             csv_text = resp.read().decode("utf-8")
     except Exception as err:
         return fail(f"could not fetch {csv_url}: {err}")
-
-    lines = [l for l in csv_text.replace("\r\n", "\n").split("\n") if l]
-    if len(lines) < 2:
-        return fail("drag_estimates.csv has no data rows")
-    header = [h.strip() for h in lines[0].split(",")]
-
+    reader = csv.DictReader(io.StringIO(csv_text))
+    header = [h.strip() for h in (reader.fieldnames or [])]
     missing_cols = [key for key, _ in DRIFT_COLUMNS if key not in header]
     if missing_cols:
-        passed = fail(f"drag_estimates.csv is missing column(s) the table expects: {missing_cols}")
-        return passed
-    else:
-        ok(f"drag_estimates.csv header has all {len(DRIFT_COLUMNS)} expected columns")
-
-    csv_rows = []
-    for line in lines[1:]:
-        cells = [c.strip() for c in line.split(",")]
-        row = {header[i]: (cells[i] if i < len(cells) else "") for i in range(len(header))}
-        csv_rows.append(row)
-    # Table shows newest dates first; ties keep CSV order.
-    csv_rows.sort(key=lambda r: r.get("Date", ""), reverse=True)
+        return fail(f"drag_estimates.csv is missing column(s) the table expects: {missing_cols}")
+    ok(f"drag_estimates.csv header has all {len(DRIFT_COLUMNS)} expected columns")
+    rows = [r for r in reader if r.get("Ticker") and r.get("Date")]
+    if not rows:
+        return fail("drag_estimates.csv has no data rows")
+    expected = {(r["Ticker"], r["Date"]): drift_summary(r) for r in rows}
 
     page.goto(f"{base_url}/index.html#drift", wait_until="load", timeout=20000)
-    page.wait_for_timeout(1500)
-    tbody_rows = page.query_selector_all("#drift-tbody tr")
-    if len(tbody_rows) != len(csv_rows):
-        passed = fail(f"table has {len(tbody_rows)} rows, CSV has {len(csv_rows)} data rows")
-        return passed
-
-    row_cell_cache = {}
-
-    def get_cells(idx):
-        if idx not in row_cell_cache:
-            row_cell_cache[idx] = tbody_rows[idx].query_selector_all("td:not(.vf-gap-td)")  # skip the optional After gap column
-        return row_cell_cache[idx]
-
+    try:
+        page.wait_for_selector("#drift-tbody tr.vf-drift-row", state="attached", timeout=10000)
+    except Exception as err:
+        return fail(f"drift table did not render: {err}")
+    page.click("#drift-more")   # all dates
+    rendered = page.evaluate("""() => [...document.querySelectorAll('#drift-tbody tr.vf-drift-row')].map(r => ({
+        t: r.dataset.ticker, d: r.dataset.date, drift: r.querySelector('.c-drift').innerText.trim(),
+        win: r.querySelector('.c-win').innerText.trim(), agree: r.querySelector('.c-agree').innerText.trim(),
+        shown: r.style.display !== 'none' }))""")
+    if len(rendered) != len(rows) or not all(r["shown"] for r in rendered):
+        passed = fail(f"table has {len(rendered)} rows ({sum(r['shown'] for r in rendered)} shown with all dates), CSV has {len(rows)}")
     mismatches = []
-    checked = 0
-    for col_i, (key, kind) in enumerate(DRIFT_COLUMNS):
-        sample_idx = None
-        for idx, csv_row in enumerate(csv_rows):
-            raw = csv_row.get(key, "")
-            if raw not in ("", None):
-                sample_idx = idx
-                break
-        if sample_idx is None:
+    mags = []
+    for r in rendered:
+        best, agree, _ = expected.get((r["t"], r["d"]), (None, None, None))
+        if best is None:
+            mismatches.append(f"{r['t']} {r['d']}: not in the CSV or no values")
             continue
-        csv_row = csv_rows[sample_idx]
-        cells = get_cells(sample_idx)
-        if len(cells) != len(DRIFT_COLUMNS):
-            mismatches.append(f"row {sample_idx} ({csv_row.get('Ticker')}): {len(cells)} <td> cells, expected {len(DRIFT_COLUMNS)}")
-            continue
-        expected = format_drift_cell(csv_row.get(key, ""), kind)
-        actual = cells[col_i].inner_text()
-        checked += 1
-        if actual != expected:
-            mismatches.append(
-                f"row {sample_idx} ({csv_row.get('Ticker')}) column {col_i} ({key}): "
-                f"rendered {actual!r}, expected {expected!r} from CSV value {csv_row.get(key)!r}"
-            )
-
-    # Largest-magnitude non-28d value >= +5 is green, <= -5 is red; either beats today's highlight.
-    import datetime
-    today = datetime.date.today().isoformat()
-    for idx, csv_row in enumerate(csv_rows):
-        max_drift = 0.0
-        for key, kind in DRIFT_COLUMNS[2:]:
-            if "->28d" in key:
-                continue
-            try:
-                v = float(csv_row.get(key, ""))
-            except ValueError:
-                continue
-            if abs(v) > abs(max_drift):
-                max_drift = v
-        if max_drift >= 5:
-            expected_bg = "rgb(5, 150, 105)"
-        elif max_drift <= -5:
-            expected_bg = "rgb(220, 38, 38)"
-        elif csv_row.get("Date") == today:
-            expected_bg = "rgb(220, 206, 244)"
-        else:
-            continue
-        bg = tbody_rows[idx].evaluate("el => getComputedStyle(el).backgroundColor")
-        if bg != expected_bg:
-            mismatches.append(f"row {idx} ({csv_row.get('Ticker')}) background {bg}, expected {expected_bg}")
-
+        got = parse_signed_pct(r["drift"])
+        mags.append(abs(got))
+        if abs(got - best[2]) > 0.006:
+            mismatches.append(f"{r['t']} {r['d']}: drift {r['drift']!r}, expected {best[2]:+.2f}%")
+        want_win = f"Enter {best[0]} after · hold {DRIFT_HOLD_LABEL[best[1]]}"
+        if r["win"] != want_win:
+            # A different window with the same |average| (to the cent) is a tie, not a bug.
+            alt = [k for k, v in expected[(r["t"], r["d"])][2].items() if v[0] is not None and abs(abs(v[0]) - abs(best[2])) < 1e-9]
+            if not any(r["win"] == f"Enter {e} after · hold {DRIFT_HOLD_LABEL[h]}" for e, h in alt):
+                mismatches.append(f"{r['t']} {r['d']}: window {r['win']!r}, expected {want_win!r}")
+        want_agree = {True: "agree", False: "disagree", None: "—"}[agree]
+        if r["agree"] != want_agree:
+            mismatches.append(f"{r['t']} {r['d']}: F and L {r['agree']!r}, expected {want_agree!r}")
     if mismatches:
         for m in mismatches[:10]:
             passed = fail(m)
-    elif checked == 0:
-        passed = fail("every column is empty in every row -- could not verify any column mapping")
     else:
-        ok(f"column mapping correct: verified {checked}/{len(DRIFT_COLUMNS)} columns "
-           f"(each against a row currently holding a non-empty value for it)")
+        ok(f"all {len(rendered)} releases show the right drift, best window and F/L flag")
+    if any(a < b - 0.006 for a, b in zip(mags, mags[1:])):
+        passed = fail("rows are not ranked by the size of the expected drift")
+    else:
+        ok("rows are ranked by the size of the expected drift")
 
+    # Open the top row: nine cells, averages as in the CSV, strongest window outlined.
+    first = rendered[0]
+    page.click("#drift-tbody tr.vf-drift-row >> nth=0")
+    cells = page.evaluate("""() => [...document.querySelectorAll('#drift-tbody tr.vf-drift-detail:not([hidden]) .vf-dg-cell')]
+        .map(c => ({ w: c.dataset.w, v: c.querySelector('b').innerText, best: c.classList.contains('vf-dg-best') }))""")
+    grid = expected[(first["t"], first["d"])][2]
+    bad = []
+    for c in cells:
+        e, h = c["w"].split("->")
+        avg = grid[(e, h)][0]
+        if avg is None:
+            if c["v"] != "—":
+                bad.append(f"{c['w']} shows {c['v']!r}, expected —")
+        elif abs(parse_signed_pct(c["v"]) - avg) > 0.006:
+            bad.append(f"{c['w']} shows {c['v']!r}, expected {avg:+.2f}%")
+    if len(cells) != 9 or bad or sum(c["best"] for c in cells) != 1:
+        passed = fail(f"{first['t']} grid: {len(cells)} cells, {sum(c['best'] for c in cells)} outlined, {bad[:3]}")
+    else:
+        ok(f"{first['t']} opens a 3 x 3 grid with the nine averages and the strongest window outlined")
+
+    page.check("#drift-strong")
+    weak = page.evaluate("""() => [...document.querySelectorAll('#drift-tbody tr.vf-drift-row')].filter(r => r.style.display !== 'none')
+        .map(r => r.querySelector('.c-drift').innerText)""")
+    if any(abs(parse_signed_pct(v)) < 2 - 0.006 for v in weak):
+        passed = fail(f"Strong only still shows {[v for v in weak if abs(parse_signed_pct(v)) < 2][:5]}")
+    else:
+        ok(f"Strong only keeps {len(weak)} releases, all at ±2% or more")
+    page.uncheck("#drift-strong")
     return passed
 
 
@@ -497,8 +517,9 @@ def _fetch_csv_rows(base_url, path):
 
 def test_gap_outlook(page, base_url):
     """Drift's "After the release impact" cards: one per row of
-    drag_estimates_probabilities.csv, each naming the row's Most likely outcome
-    and its three probabilities."""
+    drag_estimates_probabilities.csv that has no row in the drift table (same
+    ticker and date; those show it in their table row instead), each naming the
+    row's Most likely outcome and its three probabilities."""
     import csv
     import io
     import urllib.request
@@ -509,15 +530,21 @@ def test_gap_outlook(page, base_url):
     except Exception as err:
         ok(f"no impact probabilities file ({err}); cards stay hidden")
         return True
+    with urllib.request.urlopen(f"{base_url}/reports/drag_estimates.csv", timeout=10) as resp:
+        in_table = {(r["Ticker"], r["Date"]) for r in csv.DictReader(io.StringIO(resp.read().decode("utf-8"))) if r.get("Ticker")}
+    rows = [r for r in rows if (r["Ticker"], r["Date"]) not in in_table]
+    if not rows:
+        ok("every impact row is in the drift table, so no cards above it")
+        return True
     labels = {"continuation": "Continuation", "range": "Range bound", "reversal": "Reversal"}
     page.goto(f"{base_url}/index.html#drift", wait_until="load", timeout=20000)
     try:
         page.wait_for_selector("#drift-gap-cards .vf-gap-card", timeout=10000)
     except Exception as err:
         return fail(f"impact cards did not render: {err}")
-    cards = page.eval_on_selector_all("#drift-gap-cards .vf-gap-card", "cs => cs.map(c => [c.dataset.ticker, c.innerText])")
+    cards = page.eval_on_selector_all("#drift-gap-cards > .vf-gap-card", "cs => cs.map(c => [c.dataset.ticker, c.innerText])")
     if sorted(t for t, _ in cards) == sorted(r["Ticker"] for r in rows):
-        ok(f"one impact card per probabilities row ({len(cards)})")
+        ok(f"one impact card per probabilities row not in the table ({len(cards)})")
     else:
         passed = fail(f"impact cards {[t for t, _ in cards]} vs CSV {[r['Ticker'] for r in rows]}")
     text = dict(cards)

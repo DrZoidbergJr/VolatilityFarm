@@ -88,6 +88,36 @@
       .vf-req-head { display: none !important; }
       .vf-req-row + .vf-req-row { padding-top: 12px; border-top: 1px solid #EAE2F6; }
     }
+    .vf-drift-row { cursor: pointer; }
+    .vf-drift-row:hover { background: #FAF8FE; }
+    .vf-drift-row:focus-visible { outline: 2px solid #8B5CF6; outline-offset: -2px; }
+    .vf-drift-row[aria-expanded="true"] { background: #F3EEFC; }
+    .vf-drift-row[aria-expanded="true"] .vf-chev { display: inline-block; transform: rotate(90deg); }
+    .vf-drift-detail-inner { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+    .vf-dg { display: grid; grid-template-columns: 112px repeat(3, minmax(96px, 1fr)); gap: 4px; max-width: 560px; }
+    .vf-dg-head { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: #6D28D9; align-self: end; padding: 4px 2px; }
+    .vf-dg-row { align-self: center; }
+    .vf-dg-cell { border: 1px solid #EAE2F6; border-radius: 3px; padding: 8px; display: flex; flex-direction: column; gap: 2px; background: #fff; }
+    .vf-dg-cell b { font-family: 'IBM Plex Mono', monospace; font-size: 13px; font-weight: 600; color: #2B1240; }
+    .vf-dg-cell span { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #7A6191; white-space: nowrap; }
+    .vf-dg-best { border: 2px solid #6D28D9; padding: 7px; }
+    .vf-drift-filter { display: inline-flex; align-items: center; gap: 6px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: #453059; cursor: pointer; }
+    .vf-drift-filter input { width: 16px; height: 16px; margin: 0; accent-color: #4C1D95; }
+    @media (max-width: 720px) {
+      #drift-table thead { display: none; }
+      #drift-table, #drift-table tbody, #drift-table tr.vf-drift-detail, #drift-table tr.vf-drift-detail > td { display: block; width: 100%; }
+      #drift-table tr.vf-drift-detail[hidden] { display: none; }
+      #drift-table tr.vf-drift-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-areas: "tick date drift drift" "win win agree chev" "imp imp imp imp"; gap: 6px 10px; align-items: center; padding: 12px 4px; border-bottom: 1px solid #EAE2F6; }
+      #drift-table tr.vf-drift-row > td { padding: 0 !important; border: 0 !important; }
+      #drift-table .c-tick { grid-area: tick; } #drift-table .c-date { grid-area: date; }
+      #drift-table .c-drift { grid-area: drift; justify-self: end; } #drift-table .c-win { grid-area: win; font-size: 12px !important; }
+      #drift-table .c-agree { grid-area: agree; justify-self: end; } #drift-table .c-imp { grid-area: imp; }
+      #drift-table .c-chev { grid-area: chev; }
+      #drift-table .c-imp:empty { display: none; } #drift-table .vf-drift-bar { display: none !important; }
+      .vf-dg { grid-template-columns: 64px repeat(3, minmax(0, 1fr)); }
+      .vf-dg-cell { padding: 6px 4px; } .vf-dg-best { padding: 5px 3px; }
+      .vf-dg-cell span { white-space: normal; }
+    }
     @media (max-width: 720px) {
       #delta-table .vf-dt-opt { display: none; }
       .vf-grid2 { grid-template-columns: minmax(0, 1fr) !important; }
@@ -323,28 +353,32 @@ All reports
 <svg viewBox="0 0 132 52" width="30" height="12" fill="none" stroke="#8B5CF6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M18 30 c-7 0 -9 -9 -1 -11 c4 -1 5 -5 10 -5 c6 0 9 5 9 10 c0 2 2 3 5 3 h44 c5 0 8 -2 10 -5 l7 -9"></path><path d="M36 33 h50 M40 33 v9 M50 33 v9 M76 33 v9 M86 33 v9"></path></svg>
 <span style="width:56px;height:1px;background:#EAE2F6"></span>
 </div>
-<div style="font-size:14px;line-height:1.7;color:#5A4272;margin-bottom:28px">Expected post-earnings drift for selected U.S. stock releases, as documented in the academic literature. Entry is 1h, 3h or 6h after the release; exit is 1, 14 or 28 days after entry. <b style="font-weight:600">F</b> estimates use up to 20 years of data; <b style="font-weight:600">L</b> estimates lean towards recent data. Estimates update every 30 minutes, from 2h before the NYSE open until 2h after, to capture each release.</div>
+<div style="font-size:14px;line-height:1.7;color:#5A4272;margin-bottom:28px">Expected post-earnings drift for selected U.S. stock releases, as documented in the academic literature: the expected raw return for nine windows, entering 1h, 3h or 6h after the release and holding 1, 14 or 28 days. Each window has two estimates, <b style="font-weight:600">F</b> on up to 20 years of data and <b style="font-weight:600">L</b> leaning towards recent data. Releases are ranked by their strongest window, using the average of the two; open a row for all nine. Estimates update every 30 minutes, from 2h before the NYSE open until 2h after, to capture each release.</div>
 <div id="drift-asof" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.04em;color:#7A6191;margin:-16px 0 24px"></div>
 <div id="drift-gap" hidden style="margin:0 0 32px">
 <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:6px"><div style="font-family:'Libre Baskerville',serif;font-size:17px;font-weight:700;color:#2B1240">After the release impact</div><div id="drift-gap-meta" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7A6191"></div></div>
-<div style="font-size:13px;line-height:1.6;color:#5A4272;margin-bottom:14px">For releases that moved the price sharply in the first 30 minutes: the chance the move continues, stays range-bound or reverses from here, and the price levels that would confirm continuation or reversal. Green and red show the direction each outcome implies for the price.</div>
+<div style="font-size:13px;line-height:1.6;color:#5A4272;margin-bottom:14px">For releases that moved the price sharply in the first 30 minutes: the chance the move continues, stays range-bound or reverses from here, and the price levels that would confirm continuation or reversal. Green and red show the direction each outcome implies for the price. Releases that are also in the drift table show this in their row instead.</div>
 <div id="drift-gap-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px"></div>
 </div>
 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px">
 <input id="drift-search" type="search" placeholder="Search ticker" aria-label="Search drift by ticker" autocomplete="off" style="font-family:'IBM Plex Mono',monospace;font-size:13px;color:#2B1240;background:#fff;border:1px solid #DCCEF4;border-radius:3px;padding:8px 10px;width:180px;max-width:100%">
+<label class="vf-drift-filter"><input type="checkbox" id="drift-strong"> Strong only (&plusmn;2%+)</label>
+<label class="vf-drift-filter"><input type="checkbox" id="drift-agree"> F and L agree</label>
+</div>
 <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span id="drift-count" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#7A6191"></span><button id="drift-more" type="button" hidden style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#6D28D9;background:#fff;border:1px solid #DCCEF4;border-radius:3px;padding:7px 12px;cursor:pointer"></button></div>
 </div>
 <div id="drift-table-wrap" style="overflow-x:auto;width:100%">
 <div id="drift-status" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#7A6191;padding:24px 4px">Loading drift data&hellip;</div>
 <table id="drift-table" style="display:none;border-collapse:collapse;font-size:13px;width:100%">
 <thead>
-<tr id="drift-thead-group-row"></tr>
 <tr id="drift-thead-row"></tr>
 </thead>
 <tbody id="drift-tbody"></tbody>
 </table>
+<div id="drift-empty" hidden style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:#7A6191;padding:16px 4px">No releases match these filters.</div>
 </div>
-<div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7A6191;margin-top:16px">Cells shade green for positive and red for negative drift, stronger with size. Solid green or red rows have a 1-day or 14-day estimate of &plusmn;5% or more; lavender rows were released today. Hover a column header for what it measures. Where a row has impact probabilities, the After impact column shows the most likely move; hover or tap it for the details.</div>
+<div style="font-family:'IBM Plex Mono',monospace;font-size:11px;line-height:1.6;color:#7A6191;margin-top:16px">Expected drift is the expected raw return in the strongest window, averaging F and L; <b style="font-weight:600">F and L</b> shows whether the two estimates point the same way there. Click or tap a row for all nine windows. Where a row has impact probabilities, the After impact column shows the most likely move; hover or tap it for the details.</div>
 </div>
 
 <div id="delta" style="padding:clamp(48px,6vw,80px) clamp(24px,6vw,96px);border-bottom:1px solid #EAE2F6">
@@ -1176,7 +1210,7 @@ All reports
 <script src="/assets/js/common.js?v=6100d65b" defer></script>
 <script src="/assets/js/share.js?v=b033ae7c" defer></script>
 <script src="/assets/js/calendar.js?v=174d156c" defer></script>
-<script src="/assets/js/drift.js?v=a7d1232e" defer></script>
+<script src="/assets/js/drift.js?v=7c0ea11f" defer></script>
 <script src="/assets/js/regimes.js?v=4793df96" defer></script>
 <script src="/assets/js/drivers.js?v=0e0d3ee7" defer></script>
 <script src="/assets/js/delta.js?v=882bc27a" defer></script>

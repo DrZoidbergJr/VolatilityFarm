@@ -1,47 +1,13 @@
 (function () {
-  var DATE_COL = { key: 'Date', label: 'Date', kind: 'date' };
-  var TICKER_COL = { key: 'Ticker', label: 'Ticker', kind: 'text' };
-
-  var GROUPS = [
-    { label: '1h entry', cols: [
-      { key: '1h->1d F', label: '1d F', kind: 'pct' },
-      { key: '1h->1d L', label: '1d L', kind: 'pct' },
-      { key: '1h->14d F', label: '14d F', kind: 'pct' },
-      { key: '1h->14d L', label: '14d L', kind: 'pct' },
-      { key: '1h->28d F', label: '28d F', kind: 'pct' },
-      { key: '1h->28d L', label: '28d L', kind: 'pct' }
-    ] },
-    { label: '3h entry', cols: [
-      { key: '3h->1d F', label: '1d F', kind: 'pct' },
-      { key: '3h->1d L', label: '1d L', kind: 'pct' },
-      { key: '3h->14d F', label: '14d F', kind: 'pct' },
-      { key: '3h->14d L', label: '14d L', kind: 'pct' },
-      { key: '3h->28d F', label: '28d F', kind: 'pct' },
-      { key: '3h->28d L', label: '28d L', kind: 'pct' }
-    ] },
-    { label: '6h entry', cols: [
-      { key: '6h->1d F', label: '1d F', kind: 'pct' },
-      { key: '6h->1d L', label: '1d L', kind: 'pct' },
-      { key: '6h->14d F', label: '14d F', kind: 'pct' },
-      { key: '6h->14d L', label: '14d L', kind: 'pct' },
-      { key: '6h->28d F', label: '28d F', kind: 'pct' },
-      { key: '6h->28d L', label: '28d L', kind: 'pct' }
-    ] }
-  ];
-
-  var COLUMNS = [DATE_COL, TICKER_COL].concat(GROUPS.reduce(function (acc, g) {
-    return acc.concat(g.cols);
-  }, []));
-
-  var GROUP_START_INDEXES = (function () {
-    var idx = [];
-    var pos = 2;
-    for (var g = 0; g < GROUPS.length; g++) {
-      idx.push(pos);
-      pos += GROUPS[g].cols.length;
-    }
-    return idx;
-  })();
+  // Drift: the expected raw return after each release for nine windows (enter 1h, 3h or 6h after it; hold 1, 14 or
+  // 28 days), each estimated on the full history (F) and on recent data (L). The table ranks releases by their
+  // strongest window, using the average of F and L, and flags whether F and L agree in direction there; a row opens
+  // the full 3 x 3 grid.
+  var ENTRIES = ['1h', '3h', '6h'];
+  var HOLDS = ['1d', '14d', '28d'];
+  var HOLD_LABEL = { '1d': '1 day', '14d': '14 days', '28d': '28 days' };
+  var STRONG = 2;        // % threshold for the "Strong only" filter
+  var BAR_FULL = 5;      // % at which the drift bar and cell shading are full
 
   function parseCSV(text) {
     var lines = text.replace(/\r\n/g, '\n').split('\n').filter(function (l) { return l.length > 0; });
@@ -59,30 +25,58 @@
     return rows;
   }
 
-  function formatCell(value, kind) {
-    if (value === '' || value === undefined || value === null) return '—';
-    if (kind === 'pct') {
-      var n = parseFloat(value);
-      if (isNaN(n)) return value;
-      return n.toFixed(2) + '%';
-    }
-    if (kind === 'date') return vfUI.day(value);
-    return value;
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  var SIDE_TITLES = { F: 'F: full history, up to 20 years of data', L: 'L: weighted towards recent data' };
-
-  // Cell shading: green for positive, red for negative, stronger with size (full at 5%).
-  function heat(value) {
-    var n = parseFloat(value);
-    if (isNaN(n) || n === 0) return '';
-    var a = Math.min(Math.abs(n) / 5, 1) * 0.3;
-    return ';background:rgba(' + (n > 0 ? '5,150,105' : '220,38,38') + ',' + a.toFixed(3) + ')';
+  function num(v) {
+    var n = parseFloat(v);
+    return isNaN(n) ? null : n;
   }
 
-  // Impact outlook (reports/drag_estimates_probabilities.csv): once a release moves the price sharply, the chance that the move
-  // continues, stays range-bound or reverses. Shown as cards above the table, and as a chip with a pop-up on any
-  // table row with the same ticker and date.
+  function signed(n) {
+    return n === null ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(2) + '%';
+  }
+
+  // Cell shading: green for positive, red for negative, stronger with size.
+  function heat(n) {
+    if (n === null || n === 0) return '';
+    var a = Math.min(Math.abs(n) / BAR_FULL, 1) * 0.3;
+    return 'background:rgba(' + (n > 0 ? '5,150,105' : '220,38,38') + ',' + a.toFixed(3) + ');';
+  }
+
+  // The nine windows for a row, each with F, L and their average (or whichever one exists).
+  function windows(row) {
+    var out = [];
+    ENTRIES.forEach(function (e) {
+      HOLDS.forEach(function (h) {
+        var f = num(row[e + '->' + h + ' F']);
+        var l = num(row[e + '->' + h + ' L']);
+        var avg = f !== null && l !== null ? (f + l) / 2 : (f !== null ? f : l);
+        out.push({ entry: e, hold: h, f: f, l: l, avg: avg });
+      });
+    });
+    return out;
+  }
+
+  // Strongest window by |average|; agree = F and L point the same way there (null when one is missing or zero).
+  function summarize(row) {
+    var best = null;
+    windows(row).forEach(function (w) {
+      if (w.avg !== null && (!best || Math.abs(w.avg) > Math.abs(best.avg))) best = w;
+    });
+    var agree = null;
+    if (best && best.f !== null && best.l !== null && best.f !== 0 && best.l !== 0) agree = (best.f > 0) === (best.l > 0);
+    return { best: best, agree: agree };
+  }
+
+  function windowLabel(w) {
+    return w ? 'Enter ' + w.entry + ' after · hold ' + HOLD_LABEL[w.hold] : '—';
+  }
+
+  // Impact outlook (reports/drag_estimates_probabilities.csv): once a release moves the price sharply, the chance that
+  // the move continues, stays range-bound or reverses. Releases in the table show it in their row (chip + pop-up, and in
+  // the opened row); releases not in the table get a card above it.
   var OUTCOMES = [
     { key: 'continuation', col: 'P continuation', label: 'Continuation', long: 'Probability of continuation' },
     { key: 'range', col: 'P range', label: 'Range bound', long: 'Probability of range bound' },
@@ -90,10 +84,6 @@
   ];
   var MONO = "font-family:'IBM Plex Mono',monospace";
   var probByKey = {};   // 'TICKER|YYYY-MM-DD' -> probabilities row
-
-  function esc(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
 
   function outcome(p) {
     var key = String(p['Most likely'] || '').toLowerCase();
@@ -143,23 +133,25 @@
     }).join('');
   }
 
+  function cardHTML(p) {
+    var best = outcome(p);
+    return '<div class="vf-gap-card" data-ticker="' + esc(p.Ticker) + '" style="border:1px solid #EAE2F6;border-radius:4px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:6px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
+      '<span style="' + MONO + ';font-weight:600;font-size:15px;color:#2B1240">' + esc(p.Ticker) + '</span>' +
+      '<span style="' + MONO + ';font-size:11px;color:' + (p.Gap === 'Up' ? '#047857' : '#B42318') + '" title="Close 30 minutes after the open, against the previous close">' + gapText(p) + '</span></div>' +
+      '<div style="font-size:13px;color:#453059;margin-bottom:4px">Most likely: <b style="font-weight:700;color:' +
+      (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' + (best ? best.label : '—') + '</b></div>' +
+      outcomeRows(p) +
+      '<div style="' + MONO + ';font-size:10.5px;line-height:1.5;color:#7A6191;margin-top:6px">' + levelsText(p) + '</div>' +
+      '</div>';
+  }
+
   function renderGapCards(rows) {
     var wrap = document.getElementById('drift-gap');
     var cards = document.getElementById('drift-gap-cards');
     if (!wrap || !cards) return;
     if (!rows.length) { wrap.hidden = true; return; }
-    cards.innerHTML = rows.map(function (p) {
-      var best = outcome(p);
-      return '<div class="vf-gap-card" data-ticker="' + esc(p.Ticker) + '" style="border:1px solid #EAE2F6;border-radius:4px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:6px">' +
-        '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
-        '<span style="' + MONO + ';font-weight:600;font-size:15px;color:#2B1240">' + esc(p.Ticker) + '</span>' +
-        '<span style="' + MONO + ';font-size:11px;color:' + (p.Gap === 'Up' ? '#047857' : '#B42318') + '" title="Close 30 minutes after the open, against the previous close">' + gapText(p) + '</span></div>' +
-        '<div style="font-size:13px;color:#453059;margin-bottom:4px">Most likely: <b style="font-weight:700;color:' +
-        (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' + (best ? best.label : '—') + '</b></div>' +
-        outcomeRows(p) +
-        '<div style="' + MONO + ';font-size:10.5px;line-height:1.5;color:#7A6191;margin-top:6px">' + levelsText(p) + '</div>' +
-        '</div>';
-    }).join('');
+    cards.innerHTML = rows.map(cardHTML).join('');
     var released = rows.map(function (p) { return p.Date; }).sort().pop();
     var model = rows.map(function (p) { return p.Model; }).sort().pop();
     document.getElementById('drift-gap-meta').textContent = 'Releases on ' + vfUI.day(released, true) + (model ? ' · model run ' + vfUI.day(model, true) : '');
@@ -169,6 +161,7 @@
   // One pop-up for every table chip: hover or focus shows it, a tap toggles it (touch has no hover).
   var pop = null;
   var popFor = null;
+  var openedAt = 0;
   function showPop(btn) {
     var p = probByKey[btn.getAttribute('data-k')];
     if (!p) return;
@@ -192,7 +185,6 @@
     popFor = btn;
     placePop();
   }
-  var openedAt = 0;
 
   // Below the chip (above it near the bottom of the screen); follows it while the page or table scrolls, and closes
   // once the chip is off screen.
@@ -206,11 +198,163 @@
     pop.style.left = left + 'px';
     pop.style.top = top + 'px';
   }
+
   function hidePop() {
     if (pop) pop.style.display = 'none';
     if (popFor) popFor.removeAttribute('aria-describedby');
     popFor = null;
   }
+
+  function gapChip(row) {
+    var k = row.Ticker + '|' + row.Date;
+    var p = probByKey[k];
+    if (!p) return '';
+    var best = outcome(p);
+    var n = best ? pct(p[best.col]) : '';
+    return '<button type="button" class="vf-gap-chip" data-k="' + esc(k) + '" aria-label="' + esc(row.Ticker) + ' after the impact: most likely ' +
+      (best ? best.label.toLowerCase() + ' ' + n : 'unknown') + '" style="' + MONO + ';font-size:11px;font-weight:600;cursor:help;border:1px solid #DCCEF4;' +
+      'border-radius:3px;padding:3px 7px;background:#fff;color:' + (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' +
+      (best ? best.label + ' ' + n : '—') + '</button>';
+  }
+
+  // --- ranked table ---
+
+  var items = [];        // { row, sum, key, tr, detail } in ranked order
+  var hasImpact = false;
+  var showAll = false;
+
+  function driftCell(sum) {
+    var n = sum.best ? sum.best.avg : null;
+    if (n === null) return '—';
+    var color = n > 0 ? '#047857' : n < 0 ? '#B42318' : '#2B1240';
+    var w = Math.min(Math.abs(n) / BAR_FULL, 1) * 100;
+    return '<span style="display:inline-flex;align-items:center;gap:10px"><b class="vf-drift-val" style="' + MONO + ';font-weight:600;color:' + color + '">' +
+      (n > 0 ? '▲ ' : n < 0 ? '▼ ' : '') + signed(n) + '</b>' +
+      '<span class="vf-drift-bar" aria-hidden="true" style="width:72px;height:6px;background:#F1EBFA;border-radius:3px;overflow:hidden">' +
+      '<span style="display:block;height:100%;width:' + w.toFixed(1) + '%;background:' + color + '"></span></span></span>';
+  }
+
+  function agreeCell(sum) {
+    if (sum.agree === null) return '<span style="color:#7A6191">—</span>';
+    return sum.agree ?
+      '<span class="vf-agree" title="Full history (F) and recent data (L) point the same way" style="' + MONO + ';font-size:11px;color:#047857;background:#E3F4EA;border-radius:3px;padding:2px 7px">agree</span>' :
+      '<span class="vf-agree" title="Full history (F) and recent data (L) point in opposite directions" style="' + MONO + ';font-size:11px;color:#92600A;background:#FFF4DB;border-radius:3px;padding:2px 7px">disagree</span>';
+  }
+
+  // The opened row: all nine windows (average large, F and L beneath), the strongest outlined, plus the impact card.
+  function detailHTML(it) {
+    var ws = windows(it.row);
+    var head = '<div></div>' + HOLDS.map(function (h) {
+      return '<div class="vf-dg-head">Hold ' + HOLD_LABEL[h] + '</div>';
+    }).join('');
+    var body = ENTRIES.map(function (e) {
+      return '<div class="vf-dg-head vf-dg-row">Enter ' + e + ' after</div>' + HOLDS.map(function (h) {
+        var w = ws.filter(function (x) { return x.entry === e && x.hold === h; })[0];
+        var best = it.sum.best && it.sum.best.entry === e && it.sum.best.hold === h;
+        return '<div class="vf-dg-cell' + (best ? ' vf-dg-best' : '') + '" data-w="' + e + '->' + h + '" style="' + heat(w.avg) + '">' +
+          '<b>' + signed(w.avg) + '</b><span>F ' + signed(w.f) + ' · L ' + signed(w.l) + '</span></div>';
+      }).join('');
+    }).join('');
+    var p = probByKey[it.key];
+    return '<div class="vf-drift-detail-inner">' +
+      '<div><div class="vf-dg" role="group" aria-label="' + esc(it.row.Ticker) + ': expected raw return for every entry and holding period">' + head + body + '</div>' +
+      '<div style="' + MONO + ';font-size:10.5px;color:#7A6191;margin-top:8px">Large figure: average of F and L. Outlined: the strongest window, used for the ranking.</div></div>' +
+      (p ? '<div style="min-width:240px;max-width:320px">' + cardHTML(p) + '</div>' : '') +
+      '</div>';
+  }
+
+  function setOpen(it, open) {
+    if (open && !it.detail.firstChild.innerHTML) it.detail.firstChild.innerHTML = detailHTML(it);
+    it.detail.hidden = !open;
+    it.tr.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+
+  function renderTable(rows) {
+    var thead = document.getElementById('drift-thead-row');
+    var tbody = document.getElementById('drift-tbody');
+    if (!thead || !tbody) return;
+    hasImpact = rows.some(function (r) { return probByKey[r.Ticker + '|' + r.Date]; });
+    var th = function (label, title, extra) {
+      return '<th' + (title ? ' title="' + title + '"' : '') + ' style="text-align:left;padding:8px 10px;border-bottom:1px solid #EAE2F6;' +
+        "font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:0.06em;text-transform:uppercase;color:#6D28D9;font-weight:500;white-space:nowrap" + (extra || '') + '">' + label + '</th>';
+    };
+    thead.innerHTML = th('Released') + th('Ticker') +
+      th('Expected drift', 'Expected raw return for the strongest window: the average of the full-history (F) and recent-data (L) estimates') +
+      th('Best window', 'When to enter after the release, and how long to hold, for the strongest expected move') +
+      th('F and L', 'Whether the full-history and recent-data estimates point the same way at that window') +
+      (hasImpact ? th('After impact', 'Most likely move after the release impact; hover or tap for the probabilities', ';border-left:1px solid #EAE2F6') : '') +
+      '<th aria-hidden="true" style="border-bottom:1px solid #EAE2F6;width:28px"></th>';
+
+    var today = new Date();
+    var todayStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    var cols = hasImpact ? 7 : 6;
+    var td = 'padding:10px;border-bottom:1px solid #EAE2F6;vertical-align:middle;';
+
+    items = rows.map(function (row) { return { row: row, sum: summarize(row), key: row.Ticker + '|' + row.Date }; })
+      .sort(function (a, b) {
+        var x = a.sum.best ? Math.abs(a.sum.best.avg) : -1, y = b.sum.best ? Math.abs(b.sum.best.avg) : -1;
+        return y - x || (a.row.Ticker < b.row.Ticker ? -1 : 1);
+      });
+
+    tbody.innerHTML = items.map(function (it, i) {
+      var r = it.row;
+      var todayTag = r.Date === todayStr ? ' <span style="font-size:10px;color:#fff;background:#6D28D9;border-radius:3px;padding:1px 5px">today</span>' : '';
+      return '<tr class="vf-drift-row" data-i="' + i + '" data-ticker="' + esc(r.Ticker) + '" data-date="' + esc(r.Date) + '" tabindex="0" aria-expanded="false">' +
+        '<td class="c-date" style="' + td + MONO + ';font-size:12px;color:#5A4272;white-space:nowrap">' + vfUI.day(r.Date) + todayTag + '</td>' +
+        '<td class="c-tick" style="' + td + MONO + ';font-size:13px;font-weight:600;color:#2B1240">' + esc(r.Ticker) + '</td>' +
+        '<td class="c-drift" style="' + td + 'white-space:nowrap">' + driftCell(it.sum) + '</td>' +
+        '<td class="c-win" style="' + td + 'font-size:13px;color:#453059">' + windowLabel(it.sum.best) + '</td>' +
+        '<td class="c-agree" style="' + td + '">' + agreeCell(it.sum) + '</td>' +
+        (hasImpact ? '<td class="c-imp vf-gap-td" style="' + td + 'border-left:1px solid #EAE2F6">' + gapChip(r) + '</td>' : '') +
+        '<td class="c-chev" aria-hidden="true" style="' + td + 'color:#6D28D9;text-align:center"><span class="vf-chev">▸</span></td>' +
+        '</tr>' +
+        '<tr class="vf-drift-detail" data-i="' + i + '" hidden><td colspan="' + cols + '" style="padding:4px 10px 18px;border-bottom:1px solid #EAE2F6;background:#FCFAFF"></td></tr>';
+    }).join('');
+
+    var trs = tbody.querySelectorAll('tr.vf-drift-row');
+    var details = tbody.querySelectorAll('tr.vf-drift-detail');
+    items.forEach(function (it, i) { it.tr = trs[i]; it.detail = details[i]; });
+
+    tbody.addEventListener('click', function (e) {
+      if (e.target.closest('.vf-gap-chip')) return;
+      var tr = e.target.closest('tr.vf-drift-row');
+      if (!tr) return;
+      var it = items[+tr.getAttribute('data-i')];
+      setOpen(it, it.detail.hidden);
+    });
+    tbody.addEventListener('keydown', function (e) {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('vf-drift-row')) {
+        e.preventDefault();
+        var it = items[+e.target.getAttribute('data-i')];
+        setOpen(it, it.detail.hidden);
+      }
+    });
+  }
+
+  // Default view: the latest release date. A ticker search looks across every date; the two checkboxes narrow it.
+  function applyFilter() {
+    var q = (document.getElementById('drift-search').value || '').trim().toUpperCase();
+    var strong = document.getElementById('drift-strong').checked;
+    var agree = document.getElementById('drift-agree').checked;
+    var latest = items.reduce(function (m, it) { return it.row.Date > m ? it.row.Date : m; }, '');
+    var shown = 0;
+    items.forEach(function (it) {
+      var visible = q ? it.row.Ticker.toUpperCase().indexOf(q) === 0 : (showAll || it.row.Date === latest);
+      if (strong && !(it.sum.best && Math.abs(it.sum.best.avg) >= STRONG)) visible = false;
+      if (agree && it.sum.agree !== true) visible = false;
+      it.tr.style.display = visible ? '' : 'none';
+      if (!visible) setOpen(it, false);
+      if (visible) shown++;
+    });
+    var older = items.filter(function (it) { return it.row.Date !== latest; }).length;
+    var more = document.getElementById('drift-more');
+    more.hidden = !!q || !older;
+    more.textContent = showAll ? 'Latest date only' : 'Show all dates (' + items.length + ' releases)';
+    var scope = q ? 'matching ' + q : showAll ? 'on all dates' : 'released ' + vfUI.day(latest);
+    document.getElementById('drift-count').textContent = shown + (shown === 1 ? ' release ' : ' releases ') + scope;
+    document.getElementById('drift-empty').hidden = shown > 0;
+  }
+
   function bindPop(tbody) {
     tbody.addEventListener('mouseover', function (e) { var b = e.target.closest('.vf-gap-chip'); if (b) showPop(b); });
     tbody.addEventListener('mouseout', function (e) { var b = e.target.closest('.vf-gap-chip'); if (b && !b.contains(e.relatedTarget)) hidePop(); });
@@ -228,117 +372,6 @@
     document.getElementById('drift-table-wrap').addEventListener('scroll', placePop, { passive: true });
   }
 
-  function gapCell(row, rowBg) {
-    var k = row.Ticker + '|' + row.Date;
-    var p = probByKey[k];
-    var inner = '—';
-    if (p) {
-      var best = outcome(p);
-      var n = best ? pct(p[best.col]) : '';
-      inner = '<button type="button" class="vf-gap-chip" data-k="' + esc(k) + '" aria-label="' + esc(row.Ticker) + ' after the impact: most likely ' +
-        (best ? best.label.toLowerCase() + ' ' + n : 'unknown') + '" style="' + MONO + ';font-size:11px;font-weight:600;cursor:help;border:1px solid #DCCEF4;' +
-        'border-radius:3px;padding:3px 7px;background:#fff;color:' + (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' +
-        (best ? best.label + ' ' + n : '—') + '</button>';
-    }
-    return '<td class="vf-gap-td" style="text-align:center;padding:4px 6px;border-bottom:1px solid #EAE2F6;border-left:1px solid #EAE2F6;' +
-      'white-space:nowrap;font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:#7A6191' + (rowBg ? ';background:' + rowBg : '') + '">' + inner + '</td>';
-  }
-
-  var allRows = [];
-  var showAll = false;
-
-  // Default view: the latest release date only. A search looks across every date.
-  function applyFilter() {
-    var q = (document.getElementById('drift-search').value || '').trim().toUpperCase();
-    var trs = document.querySelectorAll('#drift-tbody tr');
-    var latest = allRows.length ? allRows[0].Date : '';
-    var shown = 0;
-    for (var i = 0; i < trs.length; i++) {
-      var row = allRows[i];
-      var visible = q ? row.Ticker.toUpperCase().indexOf(q) === 0 : (showAll || row.Date === latest);
-      trs[i].style.display = visible ? '' : 'none';
-      if (visible) shown++;
-    }
-    var older = allRows.filter(function (r) { return r.Date !== latest; }).length;
-    var more = document.getElementById('drift-more');
-    more.hidden = !!q || !older;
-    more.textContent = showAll ? 'Latest date only' : 'Show all dates (' + allRows.length + ' releases)';
-    document.getElementById('drift-count').textContent = q ?
-      shown + (shown === 1 ? ' release matches' : ' releases match') :
-      showAll ? 'All ' + allRows.length + ' releases' : 'Releases on ' + vfUI.day(latest) + ' (' + shown + ')';
-  }
-
-  function renderDriftTable(rows) {
-    var groupRow = document.getElementById('drift-thead-group-row');
-    var subRow = document.getElementById('drift-thead-row');
-    var tbody = document.getElementById('drift-tbody');
-    if (!groupRow || !subRow || !tbody) return;
-
-    var groupThStyle = 'text-align:center;padding:6px 4px 4px;border-bottom:1px solid #EAE2F6;' +
-      'font-family:\'IBM Plex Mono\',monospace;font-size:9px;letter-spacing:0.04em;text-transform:uppercase;' +
-      'color:#4C1D95;white-space:nowrap';
-    var subThStyle = 'text-align:center;padding:4px 4px 8px;border-bottom:1px solid #EAE2F6;' +
-      'font-family:\'IBM Plex Mono\',monospace;font-size:9px;letter-spacing:0.03em;text-transform:uppercase;' +
-      'color:#6D28D9;white-space:nowrap';
-
-    // The "After impact" column only appears when some row has impact probabilities (same ticker and date).
-    var hasGap = rows.some(function (r) { return probByKey[r.Ticker + '|' + r.Date]; });
-    var groupHtml = '<th rowspan="2" class="vf-sticky1" style="' + groupThStyle + ';background:#fff">' + DATE_COL.label + '</th>' +
-      '<th rowspan="2" class="vf-sticky2" style="' + groupThStyle + ';background:#fff">' + TICKER_COL.label + '</th>' +
-      (hasGap ? '<th rowspan="2" class="vf-gap-td" style="' + groupThStyle + ';border-left:1px solid #EAE2F6" title="Most likely move after the release impact; hover or tap for the probabilities">After impact</th>' : '');
-    var subHtml = '';
-    for (var g = 0; g < GROUPS.length; g++) {
-      var grp = GROUPS[g];
-      groupHtml += '<th colspan="' + grp.cols.length + '" style="' + groupThStyle +
-        ';border-left:1px solid #EAE2F6;white-space:normal;max-width:76px" title="Enter ' + grp.label.split(' ')[0] + ' after the release">' + grp.label + '</th>';
-      for (var c = 0; c < grp.cols.length; c++) {
-        var borderLeft = c === 0 ? ';border-left:1px solid #EAE2F6' : '';
-        var parts = grp.cols[c].label.split(' ');
-        var title = 'Exit ' + parts[0] + ' after entry. ' + SIDE_TITLES[parts[1]];
-        subHtml += '<th style="' + subThStyle + borderLeft + ';cursor:help" title="' + title + '">' + grp.cols[c].label + '</th>';
-      }
-    }
-    groupRow.innerHTML = groupHtml;
-    subRow.innerHTML = subHtml;
-
-    function todayStr() {
-      var d = new Date();
-      var m = String(d.getMonth() + 1).padStart(2, '0');
-      var day = String(d.getDate()).padStart(2, '0');
-      return d.getFullYear() + '-' + m + '-' + day;
-    }
-    var today = todayStr();
-    var bodyHtml = '';
-    for (var r = 0; r < rows.length; r++) {
-      var isToday = rows[r]['Date'] === today;
-      var maxDrift = 0;
-      for (var dc = 2; dc < COLUMNS.length; dc++) {
-        if (COLUMNS[dc].key.indexOf('->28d') !== -1) continue;
-        var dn = parseFloat(rows[r][COLUMNS[dc].key]);
-        if (!isNaN(dn) && Math.abs(dn) > Math.abs(maxDrift)) maxDrift = dn;
-      }
-      var driftBg = maxDrift >= 5 ? '#059669' : (maxDrift <= -5 ? '#DC2626' : '');
-      var rowBg = driftBg || (isToday ? '#DCCEF4' : '');
-      var ink = driftBg ? '#fff' : '#2B1240';
-      bodyHtml += '<tr' + (rowBg ? ' style="background:' + rowBg + '"' : '') + '>';
-      for (var c = 0; c < COLUMNS.length; c++) {
-        var col = COLUMNS[c];
-        var raw = rows[r][col.key];
-        var isGroupStart = GROUP_START_INDEXES.indexOf(c) !== -1;
-        var tdBorder = isGroupStart ? ';border-left:1px solid #EAE2F6' : '';
-        var sticky = c < 2 ? ' class="vf-sticky' + (c + 1) + '"' : '';
-        var cellBg = c < 2 ? ';background:' + (rowBg || '#fff') : (driftBg || col.kind !== 'pct' ? '' : heat(raw));
-        var cellText = formatCell(raw, col.kind);
-        bodyHtml += '<td' + sticky + ' style="text-align:center;padding:6px 4px;border-bottom:1px solid #EAE2F6;' +
-          'font-family:\'IBM Plex Mono\',monospace;font-size:11px;color:' + ink + ';white-space:nowrap' + tdBorder + cellBg + '">' +
-          cellText + '</td>';
-        if (c === 1 && hasGap) bodyHtml += gapCell(rows[r], rowBg);
-      }
-      bodyHtml += '</tr>';
-    }
-    tbody.innerHTML = bodyHtml;
-  }
-
   function showDriftStatus(msg) {
     var status = document.getElementById('drift-status');
     var table = document.getElementById('drift-table');
@@ -350,20 +383,20 @@
     var status = document.getElementById('drift-status');
     var table = document.getElementById('drift-table');
     if (status) status.style.display = 'none';
-    if (table) table.style.display = 'table';
+    if (table) table.style.display = '';
   }
 
   function loadDrift() {
     if (!document.getElementById('drift-table')) return;
     showDriftStatus(vfUI.message('loading', 'drift data'));
-    // Impact probabilities are optional: if the file is missing the cards stay hidden and the table renders as before.
+    // Impact probabilities are optional: if the file is missing, rows simply have no impact column and no cards show.
+    var probRows = [];
     var probsReady = fetch('reports/drag_estimates_probabilities.csv')
       .then(function (res) { return res.ok ? res.text() : ''; })
       .then(function (text) {
-        var rows = parseCSV(text).filter(function (p) { return p.Ticker && p.Date; })
+        probRows = parseCSV(text).filter(function (p) { return p.Ticker && p.Date; })
           .sort(function (a, b) { return a.Date < b.Date ? 1 : a.Date > b.Date ? -1 : a.Ticker < b.Ticker ? -1 : 1; });
-        rows.forEach(function (p) { probByKey[p.Ticker + '|' + p.Date] = p; });
-        renderGapCards(rows);
+        probRows.forEach(function (p) { probByKey[p.Ticker + '|' + p.Date] = p; });
       })
       .catch(function (err) { console.warn('[drift] impact probabilities unavailable:', err); });
     fetch('reports/drag_estimates.csv')
@@ -373,28 +406,28 @@
       })
       .then(function (text) { return probsReady.then(function () { return text; }); })
       .then(function (text) {
-        var rows = parseCSV(text);
+        var rows = parseCSV(text).filter(function (r) { return r.Ticker && r.Date; });
         if (rows.length === 0) {
           showDriftStatus(vfUI.message('empty', 'drift data'));
+          renderGapCards(probRows);
           return;
         }
-        rows = rows.map(function (row, i) { return { row: row, i: i }; })
-          .sort(function (a, b) {
-            var da = a.row['Date'] || '', db = b.row['Date'] || '';
-            return da < db ? 1 : (da > db ? -1 : a.i - b.i);
-          })
-          .map(function (x) { return x.row; });
-        allRows = rows;
-        renderDriftTable(rows);
+        var inTable = {};
+        rows.forEach(function (r) { inTable[r.Ticker + '|' + r.Date] = true; });
+        renderGapCards(probRows.filter(function (p) { return !inTable[p.Ticker + '|' + p.Date]; }));
+        renderTable(rows);
         bindPop(document.getElementById('drift-tbody'));
         showDriftTable();
         applyFilter();
         vfUI.asOf('drift-asof', rows.map(function (r) { return r.Date; }));
         document.getElementById('drift-search').addEventListener('input', applyFilter);
+        document.getElementById('drift-strong').addEventListener('change', applyFilter);
+        document.getElementById('drift-agree').addEventListener('change', applyFilter);
         document.getElementById('drift-more').addEventListener('click', function () { showAll = !showAll; applyFilter(); });
       })
       .catch(function (err) {
         showDriftStatus(vfUI.message('error', 'drift data'));
+        probsReady.then(function () { renderGapCards(probRows); });
         console.warn('[drift] failed to load CSV:', err);
       });
   }
