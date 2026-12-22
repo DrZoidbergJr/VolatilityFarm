@@ -30,7 +30,7 @@
 <meta name="twitter:title" content="CCL &mdash; Carnival Corporation &amp; plc | Short-term view 18 Dec 2026">
 <meta name="twitter:description" content="A 33% dividend increase, leverage down to 3.1× and record deposits lifted the shares 6.5% to $31.25 on 18 December, within 6% of the 52-week closing high. But the FY27 guide of about $2.50 sits below the ~$2.57 consensus and Q1 is guided to $0.07 against $0.10, while tanker attacks have pushed Brent back to about $88. With the stock in a strongly mean-reverting regime, over the next 10–30 days a $29–34 range is likelier than a breakout; wave-season booking commentary and fuel decide which edge gets tested.">
 <meta name="twitter:image" content="https://volatilityfarm.com/assets/og/carnival-corporation-2026-12-18.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"AnalysisNewsArticle","headline":"Carnival’s dividend paid for the print-day jump; a soft 2027 guide and oil keep it in a range","description":"A 33% dividend increase, leverage down to 3.1× and record deposits lifted the shares 6.5% to $31.25 on 18 December, within 6% of the 52-week closing high. But the FY27 guide of about $2.50 sits below the ~$2.57 consensus and Q1 is guided to $0.07 against $0.10, while tanker attacks have pushed Brent back to about $88. With the stock in a strongly mean-reverting regime, over the next 10–30 days a $29–34 range is likelier than a breakout; wave-season booking commentary and fuel decide which edge gets tested.","image":"https://volatilityfarm.com/assets/og/carnival-corporation-2026-12-18.png","datePublished":"2026-12-18","dateModified":"2026-12-20","url":"https://volatilityfarm.com/reports/carnival-corporation-2026-12-18.htm","mainEntityOfPage":"https://volatilityfarm.com/reports/carnival-corporation-2026-12-18.htm","inLanguage":"en","isAccessibleForFree":true,"author":{"@type":"Organization","name":"Volatility Farm","url":"https://volatilityfarm.com/"},"publisher":{"@id":"https://volatilityfarm.com/#organization","@type":"Organization","name":"Volatility Farm","url":"https://volatilityfarm.com/"},"isPartOf":{"@id":"https://volatilityfarm.com/#website"},"about":{"@type":"Corporation","name":"Carnival Corporation & plc","tickerSymbol":"CCL"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"AnalysisNewsArticle","headline":"Carnival’s dividend paid for the print-day jump; a soft 2027 guide and oil keep it in a range","description":"A 33% dividend increase, leverage down to 3.1× and record deposits lifted the shares 6.5% to $31.25 on 18 December, within 6% of the 52-week closing high. But the FY27 guide of about $2.50 sits below the ~$2.57 consensus and Q1 is guided to $0.07 against $0.10, while tanker attacks have pushed Brent back to about $88. With the stock in a strongly mean-reverting regime, over the next 10–30 days a $29–34 range is likelier than a breakout; wave-season booking commentary and fuel decide which edge gets tested.","image":"https://volatilityfarm.com/assets/og/carnival-corporation-2026-12-18.png","datePublished":"2026-12-18","dateModified":"2026-12-22","url":"https://volatilityfarm.com/reports/carnival-corporation-2026-12-18.htm","mainEntityOfPage":"https://volatilityfarm.com/reports/carnival-corporation-2026-12-18.htm","inLanguage":"en","isAccessibleForFree":true,"author":{"@type":"Organization","name":"Volatility Farm","url":"https://volatilityfarm.com/"},"publisher":{"@id":"https://volatilityfarm.com/#organization","@type":"Organization","name":"Volatility Farm","url":"https://volatilityfarm.com/"},"isPartOf":{"@id":"https://volatilityfarm.com/#website"},"about":{"@type":"Corporation","name":"Carnival Corporation & plc","tickerSymbol":"CCL"}}</script>
 <link rel="alternate" type="text/markdown" href="/llms.txt" title="LLM-readable site index">
 <link rel="alternate" type="application/rss+xml" title="Volatility Farm" href="/feed.xml">
 <link rel="alternate" type="text/markdown" href="/reports/carnival-corporation-2026-12-18.md" title="This report as Markdown">
@@ -76,6 +76,15 @@ a{color:var(--accent);text-underline-offset:3px}
 .lockup{display:flex;align-items:center;gap:12px;font-weight:600;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
 .lockup b{font-weight:700}
 .masthead-meta{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+
+/* audio summary — the very top of every report. Classed `masthead listen` so the site's Markdown
+   copy skips it; hidden (attribute) until scripts/audio_summary.ps1 embeds the MP3; never printed. */
+.masthead.listen{justify-content:flex-start;gap:28px;padding:14px 96px;background:#F7F3FD;border-bottom:1px solid var(--hair)}
+.masthead.listen[hidden]{display:none}
+.listen-k{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);white-space:nowrap}
+.listen-k .d{color:var(--muted);letter-spacing:.04em}
+.listen audio{flex:1;max-width:620px;height:38px;accent-color:var(--accent)}
+.listen-note{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
 
 /* labels + rules */
 .eyebrow{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
@@ -258,7 +267,7 @@ details.more[open]>summary::before{content:'−  '}
   table{font-size:8.6px} th{font-size:7.4px} td{padding:5px 10px 5px 0}
   thead{display:table-header-group} tr{break-inside:avoid}
   .cases,.findings,.statement,.verdict,.stat-lede,.score,.chart{break-inside:avoid}
-  .toc,details.more>summary{display:none}
+  .toc,.listen,details.more>summary{display:none}
   details::details-content{content-visibility:visible!important;display:block!important}
   .glance,.contents,.mini,.cover{break-inside:avoid}
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
@@ -277,6 +286,11 @@ details.more[open]>summary::before{content:'−  '}
 <a href="/#about" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);text-decoration:none">About</a>
 </div></div></div>
 <div class="page">
+<div class="masthead listen" id="listen">
+  <div class="listen-k"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#6D28D9" stroke-width="2" stroke-linecap="round"><path d="M4 18v-5a8 8 0 0 1 16 0v5"/><rect x="2.5" y="15" width="4.5" height="6.5" rx="1.5"/><rect x="17" y="15" width="4.5" height="6.5" rx="1.5"/></svg><span>Listen</span><span class="d">Audio summary · <span data-audio-duration>2:56</span></span></div>
+  <audio controls preload="metadata" aria-label="Audio summary of this report" src="/reports/carnival-corporation-2026-12-18.mp3" data-audio-summary></audio>
+  <div class="listen-note">This report, read aloud</div>
+</div>
 <div class="masthead">
   <div class="lockup">
     <svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="#6D28D9" stroke-width="2"><path d="M16 3 L29 14 M16 3 L3 14 M16 3 v26"/></svg>
