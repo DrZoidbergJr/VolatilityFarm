@@ -75,8 +75,9 @@
   }
 
   // Impact outlook (reports/drag_estimates_probabilities.csv): once a release moves the price sharply, the chance that
-  // the move continues, stays range-bound or reverses. Releases in the table show it in their row (chip + pop-up, and in
-  // the opened row); releases not in the table get a card above it.
+  // the move continues, stays range-bound or reverses. Every row of the file gets a card above the table, newest first;
+  // releases that are also in the table show it in their row too (chip + pop-up, and in the opened row), and their
+  // card links to that row.
   var OUTCOMES = [
     { key: 'continuation', col: 'P continuation', label: 'Continuation', long: 'Probability of continuation' },
     { key: 'range', col: 'P range', label: 'Range bound', long: 'Probability of range bound' },
@@ -133,7 +134,7 @@
     }).join('');
   }
 
-  function cardHTML(p) {
+  function cardHTML(p, toTable) {
     var best = outcome(p);
     return '<div class="vf-gap-card" data-ticker="' + esc(p.Ticker) + '" style="border:1px solid #EAE2F6;border-radius:4px;padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:6px">' +
       '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap">' +
@@ -143,19 +144,46 @@
       (best ? outcomeColor(best.key, p.Gap) : '#2B1240') + '">' + (best ? best.label : '—') + '</b></div>' +
       outcomeRows(p) +
       '<div style="' + MONO + ';font-size:10.5px;line-height:1.5;color:#7A6191;margin-top:6px">' + levelsText(p) + '</div>' +
+      (toTable ? '<button type="button" class="vf-gap-totable" data-key="' + esc(p.Ticker + '|' + p.Date) + '">Expected drift in the table ↓</button>' : '') +
       '</div>';
   }
 
-  function renderGapCards(rows) {
+  // All rows of the probabilities file, newest release first; `inTable` marks the ones the drift table also lists.
+  function renderGapCards(rows, inTable) {
     var wrap = document.getElementById('drift-gap');
     var cards = document.getElementById('drift-gap-cards');
     if (!wrap || !cards) return;
     if (!rows.length) { wrap.hidden = true; return; }
-    cards.innerHTML = rows.map(cardHTML).join('');
-    var released = rows.map(function (p) { return p.Date; }).sort().pop();
+    cards.innerHTML = rows.map(function (p) { return cardHTML(p, inTable && inTable[p.Ticker + '|' + p.Date]); }).join('');
+    var dates = rows.map(function (p) { return p.Date; }).sort();
+    var first = dates[0], last = dates[dates.length - 1];
     var model = rows.map(function (p) { return p.Model; }).sort().pop();
-    document.getElementById('drift-gap-meta').textContent = 'Releases on ' + vfUI.day(released, true) + (model ? ' · model run ' + vfUI.day(model, true) : '');
+    document.getElementById('drift-gap-meta').textContent =
+      (first === last ? 'Releases on ' + vfUI.day(last, true) : 'Releases ' + vfUI.day(first, true) + ' – ' + vfUI.day(last, true)) +
+      (model ? ' · model run ' + vfUI.day(model, true) : '');
     wrap.hidden = false;
+  }
+
+  // A card's "in the table" link opens that release's row, showing all dates first if the row is filtered out.
+  function bindCardLinks() {
+    var cards = document.getElementById('drift-gap-cards');
+    if (!cards) return;
+    cards.addEventListener('click', function (e) {
+      var b = e.target.closest('.vf-gap-totable');
+      if (!b) return;
+      var it = items.filter(function (x) { return x.key === b.getAttribute('data-key'); })[0];
+      if (!it) return;
+      if (it.tr.style.display === 'none') {
+        document.getElementById('drift-search').value = '';
+        document.getElementById('drift-strong').checked = false;
+        document.getElementById('drift-agree').checked = false;
+        showAll = true;
+        applyFilter();
+      }
+      setOpen(it, true);
+      it.tr.scrollIntoView({ block: 'center' });
+      it.tr.focus({ preventScroll: true });
+    });
   }
 
   // One pop-up for every table chip: hover or focus shows it, a tap toggles it (touch has no hover).
@@ -414,8 +442,9 @@
         }
         var inTable = {};
         rows.forEach(function (r) { inTable[r.Ticker + '|' + r.Date] = true; });
-        renderGapCards(probRows.filter(function (p) { return !inTable[p.Ticker + '|' + p.Date]; }));
         renderTable(rows);
+        renderGapCards(probRows, inTable);
+        bindCardLinks();
         bindPop(document.getElementById('drift-tbody'));
         showDriftTable();
         applyFilter();

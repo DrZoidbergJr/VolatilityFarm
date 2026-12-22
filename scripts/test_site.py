@@ -518,9 +518,9 @@ def _fetch_csv_rows(base_url, path):
 
 def test_gap_outlook(page, base_url):
     """Drift's "After the release impact" cards: one per row of
-    drag_estimates_probabilities.csv that has no row in the drift table (same
-    ticker and date; those show it in their table row instead), each naming the
-    row's Most likely outcome and its three probabilities."""
+    drag_estimates_probabilities.csv, newest release first, each naming the
+    row's Most likely outcome and its three probabilities. Rows also in the
+    drift table (same ticker and date) carry a link that opens that row."""
     import csv
     import io
     import urllib.request
@@ -533,9 +533,8 @@ def test_gap_outlook(page, base_url):
         return True
     with urllib.request.urlopen(f"{base_url}/reports/drag_estimates.csv", timeout=10) as resp:
         in_table = {(r["Ticker"], r["Date"]) for r in csv.DictReader(io.StringIO(resp.read().decode("utf-8"))) if r.get("Ticker")}
-    rows = [r for r in rows if (r["Ticker"], r["Date"]) not in in_table]
     if not rows:
-        ok("every impact row is in the drift table, so no cards above it")
+        ok("impact probabilities file has no rows; cards stay hidden")
         return True
     labels = {"continuation": "Continuation", "range": "Range bound", "reversal": "Reversal"}
     page.goto(f"{base_url}/index.html#drift", wait_until="load", timeout=20000)
@@ -545,9 +544,24 @@ def test_gap_outlook(page, base_url):
         return fail(f"impact cards did not render: {err}")
     cards = page.eval_on_selector_all("#drift-gap-cards > .vf-gap-card", "cs => cs.map(c => [c.dataset.ticker, c.innerText])")
     if sorted(t for t, _ in cards) == sorted(r["Ticker"] for r in rows):
-        ok(f"one impact card per probabilities row not in the table ({len(cards)})")
+        ok(f"one impact card per probabilities row ({len(cards)})")
     else:
         passed = fail(f"impact cards {[t for t, _ in cards]} vs CSV {[r['Ticker'] for r in rows]}")
+    dates = [r["Date"] for r in sorted(rows, key=lambda r: r["Date"], reverse=True)]
+    shown = [next(r["Date"] for r in rows if r["Ticker"] == t) for t, _ in cards]
+    if shown != dates:
+        passed = fail(f"impact cards are not newest first: {shown}")
+    linked = [(r["Ticker"], r["Date"]) for r in rows if (r["Ticker"], r["Date"]) in in_table]
+    if linked:
+        t, d = linked[0]
+        page.click(f'.vf-gap-totable[data-key="{t}|{d}"]')
+        page.wait_for_timeout(500)
+        opened = page.evaluate(f"""() => {{ const tr = document.querySelector('tr.vf-drift-row[data-ticker="{t}"][data-date="{d}"]');
+            return !!tr && tr.style.display !== 'none' && tr.getAttribute('aria-expanded') === 'true'; }}""")
+        if opened:
+            ok(f"{t} card links to its drift table row, which opens")
+        else:
+            passed = fail(f"{t} card's table link did not open its row")
     text = dict(cards)
     for r in rows:
         body = text.get(r["Ticker"], "")

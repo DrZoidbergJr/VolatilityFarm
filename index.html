@@ -55,6 +55,7 @@
     .vf-sticky1 { left: 0; width: 60px; min-width: 60px; max-width: 60px; }
     .vf-sticky2 { left: 60px; }
     #archive-search:focus, #drift-search:focus { outline: 2px solid #8B5CF6; outline-offset: 1px; }
+    .vf-gap-totable { align-self:flex-start; margin-top:2px; padding:4px 0; border:0; background:none; cursor:pointer; font-family:'IBM Plex Mono',monospace; font-size:11px; color:#6D28D9; text-decoration:underline; text-underline-offset:3px; }
     /* Reader bar above an open report: roomy touch targets on tablets, one slim row on desktop. */
     #reading-bar { display:flex; align-items:center; justify-content:space-between; gap:20px; flex-wrap:wrap; padding:18px clamp(24px,6vw,96px); border-bottom:1px solid #EAE2F6; background:#FAF8FE; }
     #close-reading-btn { font-size:14px; padding:12px 20px; min-height:44px; }
@@ -367,7 +368,7 @@ All reports
 <div id="drift-asof" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.04em;color:#7A6191;margin:-16px 0 24px"></div>
 <div id="drift-gap" hidden style="margin:0 0 32px">
 <div style="display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:6px"><div style="font-family:'Libre Baskerville',serif;font-size:17px;font-weight:700;color:#2B1240">After the release impact</div><div id="drift-gap-meta" style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#7A6191"></div></div>
-<div style="font-size:13px;line-height:1.6;color:#5A4272;margin-bottom:14px">For releases that moved the price sharply in the first 30 minutes: the chance the move continues, stays range-bound or reverses from here, and the price levels that would confirm continuation or reversal. Green and red show the direction each outcome implies for the price. Releases that are also in the drift table show this in their row instead.</div>
+<div style="font-size:13px;line-height:1.6;color:#5A4272;margin-bottom:14px">For releases that moved the price sharply in the first 30 minutes: the chance the move continues, stays range-bound or reverses from here, and the price levels that would confirm continuation or reversal. Green and red show the direction each outcome implies for the price. Newest releases first; those also in the drift table below link to their row there.</div>
 <div id="drift-gap-cards" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:12px"></div>
 </div>
 <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px">
@@ -1221,7 +1222,7 @@ All reports
 <script src="/assets/js/common.js?v=6100d65b" defer></script>
 <script src="/assets/js/share.js?v=b033ae7c" defer></script>
 <script src="/assets/js/calendar.js?v=174d156c" defer></script>
-<script src="/assets/js/drift.js?v=7c0ea11f" defer></script>
+<script src="/assets/js/drift.js?v=1a77f549" defer></script>
 <script src="/assets/js/regimes.js?v=4793df96" defer></script>
 <script src="/assets/js/drivers.js?v=0e0d3ee7" defer></script>
 <script src="/assets/js/delta.js?v=882bc27a" defer></script>
