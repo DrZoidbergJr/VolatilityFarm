@@ -471,17 +471,34 @@ def md_link(r):
     return f'<link rel="alternate" type="text/markdown" href="/reports/{r["slug"]}.md" title="This report as Markdown">'
 
 
+META_DESC_MAX = 160    # search results cut descriptions off around here
+
+
+def clip(text, limit=META_DESC_MAX):
+    if len(text) <= limit:
+        return text
+    return text[:limit - 1].rsplit(" ", 1)[0].rstrip(",;:—–- ") + "…"
+
+
+def report_description(r):
+    """The search-result description: the manifest's own "description", else "TICKER earnings: headline" when that
+    fits, else that clipped at a word (build warns, so a real "description" can be written)."""
+    if r.get("description"):
+        return r["description"]
+    return clip(f"{r['ticker']} earnings: {r['headline']}")
+
+
 def report_head_meta(r, base, title):
     """Description, canonical, Open Graph / Twitter cards, JSON-LD and alternate links. `title` is the report's own
     <title> text (already HTML)."""
     url = f"{base}/{r['href']}"
-    desc = esc_attr(r["dek"])
+    desc = esc_attr(r["dek"])               # social cards have room for the full standfirst
     title = title.replace('"', "&quot;")
     img = report_og_image(r, base)
     modified = (f'<meta property="article:modified_time" content="{r["modified"]}">'
                 if r.get("modified") else None)
     lines = [
-        f'<meta name="description" content="{desc}">',
+        f'<meta name="description" content="{esc_attr(report_description(r))}">',
         f'<link rel="canonical" href="{url}">',
         '<meta name="robots" content="index, follow">',
         '<meta property="og:type" content="article">',
@@ -674,9 +691,9 @@ def build_coverage_pages(manifest):
         n = len(reports)
         pages[os.path.join("coverage", coverage_slug(ticker), "index.html")] = coverage_html(
             template, masthead, title=f"{ticker} — {company} | Volatility Farm coverage",
-            description=(f"Every Volatility Farm short-term report on {company} ({ticker}): {n} "
-                         f"{'report' if n == 1 else 'reports'} since {format_date_human(reports[-1]['date'])}, "
-                         f"newest first. Latest: {reports[0]['headline']}"),
+            description=clip(f"Every Volatility Farm report on {company} ({ticker}): {n} post-earnings "
+                              f"{'report' if n == 1 else 'reports'} since {format_date_human(reports[-1]['date'])}, "
+                              "newest first."),
             url=url, image=report_og_image(reports[0], base), jsonld=jsonld,
             body=company_coverage_body(ticker, reports))
     url = coverage_url(base)
@@ -728,6 +745,9 @@ def update_reports(manifest):
             content = f.read()
         prev_r = reports_sorted[i - 1] if i > 0 else None
         next_r = reports_sorted[i + 1] if i < len(reports_sorted) - 1 else None
+        if not r.get("description") and report_description(r).endswith("…"):
+            print(f'WARN: {r["slug"]}: "{r["ticker"]} earnings: headline" is over {META_DESC_MAX} characters, so the meta '
+                  f'description is clipped; add a "description" to its manifest entry', file=sys.stderr)
         try:
             new_content = build_report_page(content, r, manifest, prev_r, next_r, masthead, by_ticker)
         except report_shell.ShellError as err:

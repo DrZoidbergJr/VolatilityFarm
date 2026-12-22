@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+# Site build sources (templates, scripts, the share service's code), not pages.
+Disallow: /scripts/
+Disallow: /share-worker/
 
 # AI assistants and answer engines are welcome to read and cite the research.
 User-agent: GPTBot
@@ -14,6 +17,8 @@ User-agent: Google-Extended
 User-agent: Applebot-Extended
 User-agent: CCBot
 Allow: /
+Disallow: /scripts/
+Disallow: /share-worker/
 
 Sitemap: https://volatilityfarm.com/sitemap.xml
 

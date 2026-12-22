@@ -297,6 +297,26 @@ def check_report_jsonld():
     return passed
 
 
+def check_meta_descriptions():
+    """Every page's <meta name="description"> is 25-160 characters: search results cut longer ones off and
+    replace very short ones with text of their own."""
+    import html as _html
+    passed = True
+    files = ([os.path.join(ROOT, "index.html"), os.path.join(ROOT, "404.html")]
+             + sorted(glob.glob(os.path.join(ROOT, "reports", "*.htm")))
+             + sorted(glob.glob(os.path.join(ROOT, "coverage", "**", "index.html"), recursive=True)))
+    for fn in files:
+        with open(fn, encoding="utf-8") as f:
+            m = re.search(r'<meta name="description" content="([^"]*)"', f.read())
+        n = len(_html.unescape(m.group(1))) if m else 0
+        if not 25 <= n <= 160:
+            passed = fail(f"{os.path.relpath(fn, ROOT)}: meta description is {n} characters (25-160) -- "
+                          'for a report, add or shorten its manifest "description"')
+    if passed:
+        ok(f"all {len(files)} page(s) have a 25-160 character meta description")
+    return passed
+
+
 def main():
     ok_overall = True
 
@@ -331,6 +351,10 @@ def main():
 
     print("\n--- Report JSON-LD ---")
     if not check_report_jsonld():
+        ok_overall = False
+
+    print("\n--- Meta descriptions ---")
+    if not check_meta_descriptions():
         ok_overall = False
 
     return ok_overall
