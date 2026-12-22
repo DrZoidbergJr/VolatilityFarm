@@ -14,6 +14,7 @@ Volatility Farm publishes one research report per company shortly after its earn
 - [Delta](https://volatilityfarm.com/#delta): Persistent statistical relations between each ticker and a basket of peers or supply-chain companies: the current spread, where it is expected to go, and the weights needed to trade it.
 - [Performance](https://volatilityfarm.com/#performance): Realised performance of the portfolio implied by the published reports, against the S&P 500 (SPX) and VTI, with beta, alpha, Sharpe, Calmar, maximum drawdown and average holding period.
 - [Reports archive](https://volatilityfarm.com/#reports): Every published company report, newest first, searchable by ticker or company.
+- [Coverage by company](https://volatilityfarm.com/coverage/): Every company covered, with one page per ticker listing all of its reports, newest first.
 - [Method](https://volatilityfarm.com/#method): How reports are built - one question per report, scope before data, sourced tables, in-house analytics, independence.
 - [About](https://volatilityfarm.com/#about): Who publishes this, coverage (US equities), community and contact.
 

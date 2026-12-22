@@ -16,7 +16,8 @@ What this script checks instead:
     one of these without anything on the live site visibly breaking).
   - scripts/build_site.py's output is idempotent: regenerating from
     the current manifest produces byte-identical files to what's
-    committed. This is the single highest-value check in this file,
+    committed -- including the coverage pages and every report's
+    generated wrapper (scripts/report_shell.py). This is the single highest-value check in this file,
     since "manifest.json was edited but build_site.py wasn't re-run"
     (or vice versa) is this project's main drift risk going forward.
   - No mojibake (double-encoded UTF-8) anywhere in the generated files
@@ -111,8 +112,8 @@ def check_report_sync(index_html, manifest):
 
 
 def check_build_idempotent():
-    """Regenerate index.html/sitemap.xml/llms.txt/feed.xml into a temp
-    dir and diff against what's committed. A mismatch means
+    """Regenerate index.html/sitemap.xml/llms.txt/feed.xml, the coverage
+    pages and each report's wrapper, and diff against what's on disk. A mismatch means
     reports/manifest.json was edited without re-running
     scripts/build_site.py, or vice versa -- the single most likely way
     this project's generated files can silently drift out of sync.
@@ -132,6 +133,26 @@ def check_build_idempotent():
     }
     if os.path.exists(build_site.INDEX_TEMPLATE_PATH):
         generated["index.html"] = build_site.build_index(manifest)
+    generated.update(build_site.build_coverage_pages(manifest))
+
+    # Each report's generated wrapper (head tags, header, footer, shared Chart.js).
+    with open(build_site.REPORT_MASTHEAD_PATH, encoding="utf-8") as f:
+        masthead = f.read()
+    by_ticker = build_site.report_by_ticker(manifest)
+    reports_sorted = sorted(manifest["reports"], key=lambda r: r["date"])
+    for i, r in enumerate(reports_sorted):
+        path = os.path.join(ROOT, "reports", r["slug"] + ".htm")
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            current = f.read()
+        prev_r = reports_sorted[i - 1] if i else None
+        next_r = reports_sorted[i + 1] if i + 1 < len(reports_sorted) else None
+        try:
+            generated[f"reports/{r['slug']}.htm"] = build_site.build_report_page(
+                current, r, manifest, prev_r, next_r, masthead, by_ticker)
+        except build_site.report_shell.ShellError as err:
+            passed = fail(f"reports/{r['slug']}.htm: {err}")
 
     for filename, new_content in generated.items():
         committed_path = os.path.join(ROOT, filename)

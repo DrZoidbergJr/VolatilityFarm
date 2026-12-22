@@ -3,3 +3,6 @@ Volatility Farm - report style template.html
 .claude/
 __pycache__/
 *.pyc
+
+# Report drafts waiting for scripts/publish_report.py (it deletes them once published)
+reports/* - short-term-view - *

@@ -30,7 +30,24 @@ body:has(.toc) #report-masthead{position:relative}
 .vf-rm-note[hidden]{display:none}
 .vf-rm-note a{color:var(--accent)}
 
-@media print{#report-masthead{display:none}}
+/* ── site footer: coverage link, More reports, prev/next, site links ── */
+.vf-rf{border-top:1px solid var(--hair);background:#fff}
+.vf-rf-in{max-width:1440px;margin:0 auto;padding:48px clamp(18px,6vw,96px) 64px;display:flex;flex-direction:column}
+.vf-rf-k{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.vf-rf-h{font-size:11px;margin:36px 0 12px}
+.vf-rf-cov{align-self:flex-start;font-family:var(--mono);font-size:12px;letter-spacing:.04em;color:#fff;background:var(--deep);
+  border-radius:3px;padding:12px 16px;text-decoration:none}
+.vf-rf-cov:hover{background:#3B1574}
+.vf-rf-more{display:flex;flex-direction:column;gap:2px;padding:14px 0;border-top:1px solid var(--hair);color:var(--ink);text-decoration:none;max-width:760px}
+.vf-rf-co{font-family:var(--serif);font-size:16px}
+.vf-rf-more:hover .vf-rf-co{color:var(--accent)}
+.vf-rf .report-pager{max-width:760px}
+.vf-rf-back{margin-top:20px;font-family:var(--sans);font-weight:500;font-size:13px;color:var(--accent)}
+.vf-rf-nav{display:flex;flex-wrap:wrap;gap:8px 14px;margin-top:20px;font-family:var(--mono);font-size:11px}
+.vf-rf-nav a{color:var(--accent);text-decoration:none}
+.vf-rf-nav span{color:var(--hair)}
+
+@media print{#report-masthead,.vf-rf{display:none}}
 
 @media screen{
   /* The report's own logo bar repeated the site header right above it. */

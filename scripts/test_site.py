@@ -24,6 +24,7 @@ Usage:
 import argparse
 import json
 import os
+import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -1054,6 +1055,59 @@ def test_report_masthead_iframe(page, base_url, manifest):
     return passed
 
 
+def test_report_shell(page, base_url, manifest):
+    """Every report page carries the generated wrapper: one site header, the shared Chart.js (charts
+    drawn, no inline copy), a footer whose coverage link lists that ticker's reports, and the coverage
+    pages list every ticker."""
+    passed = True
+    by_ticker = {}
+    for r in manifest["reports"]:
+        by_ticker.setdefault(r["ticker"], []).append(r)
+    sample = max(by_ticker.values(), key=len)[0]          # a company with several reports
+    errors = []
+
+    def on_error(e):
+        errors.append(str(e))
+    page.on("pageerror", on_error)
+    page.goto(f"{base_url}/{sample['href']}", wait_until="load", timeout=20000)
+    page.wait_for_timeout(800)
+    page.remove_listener("pageerror", on_error)
+    info = page.evaluate("""() => ({
+        mastheads: document.querySelectorAll('#report-masthead').length,
+        brandBar: [...document.querySelectorAll('.masthead:not(.listen)')].filter(e => getComputedStyle(e).display !== 'none').length,
+        sharedChart: document.querySelectorAll('script[src^="/assets/chart-"]').length,
+        charts: window.Chart ? Object.keys(Chart.instances).length : 0,
+        canvases: document.querySelectorAll('.page canvas').length,
+        cover: document.querySelector('footer.vf-rf .vf-rf-cov')?.getAttribute('href') ?? null,
+    })""")
+    if info["mastheads"] != 1 or info["brandBar"]:
+        passed = fail(f"{sample['slug']}: {info['mastheads']} site header(s), {info['brandBar']} visible report logo bar(s)")
+    elif info["sharedChart"] != 1 or info["charts"] != info["canvases"] or errors:
+        passed = fail(f"{sample['slug']}: shared Chart.js tags={info['sharedChart']}, charts {info['charts']}/{info['canvases']}, errors={errors[:2]}")
+    else:
+        ok(f"{sample['slug']}: one site header, shared Chart.js, {info['charts']} charts drawn")
+
+    expected = f"/coverage/{re.sub(r'[^a-z0-9]+', '-', sample['ticker'].lower()).strip('-')}/"
+    if info["cover"] != expected:
+        passed = fail(f"{sample['slug']}: footer coverage link is {info['cover']!r}, expected {expected!r}")
+    else:
+        page.goto(base_url + expected, wait_until="load", timeout=20000)
+        hrefs = page.eval_on_selector_all(".cv-item h2 a", "els => els.map(a => a.getAttribute('href'))")
+        want = ["/" + r["href"] for r in sorted(by_ticker[sample["ticker"]], key=lambda r: r["date"], reverse=True)]
+        if hrefs != want:
+            passed = fail(f"{expected} lists {hrefs}, expected {want}")
+        else:
+            ok(f"{expected} lists all {len(want)} {sample['ticker']} reports, newest first")
+
+    page.goto(f"{base_url}/coverage/", wait_until="load", timeout=20000)
+    rows = page.locator(".cv-table tbody tr").count()
+    if rows != len(by_ticker):
+        passed = fail(f"/coverage/ lists {rows} companies, manifest has {len(by_ticker)}")
+    else:
+        ok(f"/coverage/ lists all {rows} companies")
+    return passed
+
+
 def test_delta_deep_links(page, base_url):
     """#delta/<TICKER>/<FILE-STEM> selects that ticker + relation and
     scrolls to the Delta section; unknown targets fall back to defaults
@@ -1207,6 +1261,8 @@ def main():
         overall_ok &= test_error_states(browser, base_url)
         print("\n--- Report masthead + iframe ---")
         overall_ok &= test_report_masthead_iframe(page, base_url, manifest)
+        print("\n--- Report wrapper + coverage pages ---")
+        overall_ok &= test_report_shell(page, base_url, manifest)
 
         browser.close()
 

@@ -24,7 +24,7 @@ BLOCK_TAGS = {"p", "div", "section", "article", "header", "footer", "aside",
               "main", "ul", "ol", "li", "blockquote", "figure", "figcaption",
               "details", "summary", "dl", "dt", "dd", "pre", "hr", "tr",
               "h1", "h2", "h3", "h4", "h5", "h6", "caption", "table"}
-SKIP_CLASSES = {"masthead", "titleblock", "toc", "report-pager", "contents"}
+SKIP_CLASSES = {"masthead", "titleblock", "toc", "report-pager", "contents", "vf-rf"}
 
 
 def _collapse(s):
