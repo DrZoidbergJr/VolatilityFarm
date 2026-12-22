@@ -31,7 +31,17 @@
       window.history.pushState({ dcReport: href }, '', '#' + href);
     }
     window.scrollTo(0, 0);
+    fitFrame();
   }
+
+  // The report frame fills the screen below the site header and the reader bar.
+  function fitFrame() {
+    if (readingView.style.display === 'none') return;
+    var top = iframe.getBoundingClientRect().top + window.pageYOffset;
+    iframe.style.height = Math.max(560, window.innerHeight - top) + 'px';
+  }
+  window.addEventListener('resize', fitFrame);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitFrame);
 
   function closeReport() {
     if (window.vfShare) vfShare.resetNote(shareNote);
