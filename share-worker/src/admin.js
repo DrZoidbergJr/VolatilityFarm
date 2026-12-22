@@ -192,6 +192,12 @@ tr.st-declined td{color:#7A6191}tr.st-delivered td{background:#F6FBF8}
 select.field,input.field{min-height:34px;padding:6px 8px}
 .x{border:0;background:none;color:#B42318;cursor:pointer;font-size:12px;padding:4px}
 .empty{padding:28px;text-align:center;color:#7A6191}
+.fst{display:block;min-height:17px;margin-top:4px;font-size:12px;color:#7A6191}
+.fst.ok{color:#047857}.fst.bad{color:#B42318}.fst.dirty{color:#92600A}
+.toast{position:fixed;right:20px;bottom:20px;z-index:50;max-width:min(440px,calc(100vw - 40px));padding:12px 16px;border-radius:4px;
+  background:#2B1240;color:#fff;font-size:14px;line-height:1.45;box-shadow:0 8px 28px rgba(43,18,64,.25);
+  opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}.toast.bad{background:#B42318}
 </style></head><body>
 <header><div><div class="k">Volatility Farm desk</div><div style="font:700 20px/1.3 Georgia,serif">Report requests</div></div>
 <div style="display:flex;gap:8px;align-items:center"><a class="btn" href="/ukis/requests.csv">Export CSV</a>
@@ -210,6 +216,7 @@ select.field,input.field{min-height:34px;padding:6px 8px}
 <span class="chip c-before">earlier report only</span> <span class="chip c-none">no report</span>. Status, delivered URL and notes save as you change them;
 delivered URLs must be volatilityfarm.com links or its share links, and pasting one also marks a new or accepted request as delivered.</p>
 </main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script type="application/json" id="data">${data}</script>
 <script nonce="${nonce}">
 (function () {
@@ -246,7 +253,38 @@ delivered URLs must be volatilityfarm.com links or its share links, and pasting 
   }
   function api(path, body) {
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-VF-Admin': '1' }, body: JSON.stringify(body) })
-      .then(function (res) { if (res.status === 401) { location.reload(); throw new Error('signed out'); } if (!res.ok) throw new Error('HTTP ' + res.status); return res.json(); });
+      .then(function (res) {
+        if (res.status === 401) { location.reload(); throw new Error('signed out'); }
+        if (!res.ok) return res.json().catch(function () { return {}; }).then(function (j) { throw new Error(j.error || 'HTTP ' + res.status); });
+        return res.json();
+      });
+  }
+
+  // Save feedback: a message in the corner, plus a line under the field that stays until the next edit.
+  var toastTimer;
+  function toast(msg, bad) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'toast' + (bad ? ' bad' : ''); }, bad ? 6000 : 3000);
+  }
+  function hhmm() {
+    var d = new Date();
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+  var BORDER = { ok: '#047857', bad: '#B42318', dirty: '#D9A43A' };
+  function fieldState(input, line, state, text) {
+    line.className = 'fst' + (state ? ' ' + state : '');
+    line.textContent = text || '';
+    input.style.borderColor = BORDER[state] || '';
+  }
+  // Fields save on change (Enter or leaving the field); until then, say so.
+  function watchUnsaved(input, line, saved) {
+    input.addEventListener('input', function () {
+      if (input.value.trim() !== (saved() || '')) fieldState(input, line, 'dirty', 'Not saved yet: press Enter or click away');
+      else fieldState(input, line, '', '');
+    });
   }
 
   D.statuses.forEach(function (s) { document.getElementById('fs').appendChild(el('option', { value: s }, s[0].toUpperCase() + s.slice(1))); });
@@ -274,6 +312,7 @@ delivered URLs must be volatilityfarm.com links or its share links, and pasting 
     });
     shown.forEach(function (x) {
       var r = x.r; var tr = el('tr', { class: 'st-' + r.status });
+      var who = r.id + ' (' + x.cov.map(function (c) { return c.ticker; }).join(', ') + ')';
       var td = el('td'); td.appendChild(el('div', null, when(r.created_at))); td.appendChild(el('div', { class: 'sub mono' }, r.id + (r.country ? ' · ' + r.country : ''))); tr.appendChild(td);
       td = el('td');
       x.cov.forEach(function (c) {
@@ -296,7 +335,13 @@ delivered URLs must be volatilityfarm.com links or its share links, and pasting 
       D.statuses.forEach(function (s) { var o = el('option', { value: s }, s[0].toUpperCase() + s.slice(1)); if (s === r.status) o.selected = true; sel.appendChild(o); });
       sel.addEventListener('change', function () {
         var prev = r.status; r.status = sel.value; tr.className = 'st-' + r.status;
-        api('/ukis/api/update', { id: r.id, status: r.status }).then(tiles).catch(function () { r.status = prev; sel.value = prev; alert('Could not save the status.'); });
+        api('/ukis/api/update', { id: r.id, status: r.status }).then(function () {
+          tiles();
+          toast('Status of ' + who + ' set to ' + sel.options[sel.selectedIndex].text + '.');
+        }).catch(function (err) {
+          r.status = prev; sel.value = prev; tr.className = 'st-' + prev;
+          toast('Could not save the status of ' + who + '. ' + err.message, true);
+        });
       });
       td.appendChild(sel); tr.appendChild(td);
       td = el('td');
@@ -319,32 +364,57 @@ delivered URLs must be volatilityfarm.com links or its share links, and pasting 
         if (ok) open.href = r.delivered_url;
       }
       showOpen();
+      var linkSt = el('span', { class: 'fst' });
+      watchUnsaved(link, linkSt, function () { return r.delivered_url; });
       link.addEventListener('change', function () {
         var v = link.value.trim();
-        if (v && !isLink(v)) { link.style.borderColor = '#B42318'; alert('Only volatilityfarm.com links and its share links (vf-share…/r/ or /s/) can be saved.'); return; }
+        if (v === (r.delivered_url || '')) { fieldState(link, linkSt, '', ''); return; }
+        if (v && !isLink(v)) {
+          fieldState(link, linkSt, 'bad', 'Not saved: only volatilityfarm.com links and its share links');
+          toast('Not saved: the delivered URL must be a volatilityfarm.com link or a share link (vf-share…/r/ or /s/).', true);
+          return;
+        }
         var body = { id: r.id, delivered_url: v };
         // A delivered link on a request still in progress means it's done.
         if (v && (r.status === 'new' || r.status === 'accepted')) body.status = 'delivered';
+        fieldState(link, linkSt, '', 'Saving…');
         api('/ukis/api/update', body).then(function () {
           r.delivered_url = v || null;
           if (body.status) { r.status = body.status; sel.value = body.status; tr.className = 'st-' + r.status; tiles(); }
           showOpen();
-          link.style.borderColor = '#047857'; setTimeout(function () { link.style.borderColor = ''; }, 900);
-        }).catch(function (err) { link.style.borderColor = '#B42318'; alert('Could not save the link. ' + err.message); });
+          fieldState(link, linkSt, 'ok', (v ? 'Saved ' : 'Removed ') + hhmm());
+          toast(v ? 'Delivered URL saved for ' + who + (body.status ? ' and marked Delivered.' : '.') : 'Delivered URL removed for ' + who + '.');
+        }).catch(function (err) {
+          fieldState(link, linkSt, 'bad', 'Not saved: ' + err.message);
+          toast('Could not save the delivered URL for ' + who + '. ' + err.message, true);
+        });
       });
-      td.appendChild(link); td.appendChild(open); tr.appendChild(td);
+      td.appendChild(link); td.appendChild(linkSt); td.appendChild(open); tr.appendChild(td);
       td = el('td'); var notes = el('input', { class: 'field', type: 'text', maxlength: '500', placeholder: 'Add a note', 'aria-label': 'Notes for ' + r.id, style: 'min-width:180px' });
       notes.value = r.notes || '';
+      var notesSt = el('span', { class: 'fst' });
+      watchUnsaved(notes, notesSt, function () { return r.notes; });
       notes.addEventListener('change', function () {
-        api('/ukis/api/update', { id: r.id, notes: notes.value }).then(function () { r.notes = notes.value; notes.style.borderColor = '#047857'; setTimeout(function () { notes.style.borderColor = ''; }, 900); })
-          .catch(function () { alert('Could not save the note.'); });
+        var v = notes.value.trim();
+        if (v === (r.notes || '')) { fieldState(notes, notesSt, '', ''); return; }
+        fieldState(notes, notesSt, '', 'Saving…');
+        api('/ukis/api/update', { id: r.id, notes: v }).then(function () {
+          r.notes = v || null;
+          fieldState(notes, notesSt, 'ok', (v ? 'Saved ' : 'Cleared ') + hhmm());
+          toast((v ? 'Note saved for ' : 'Note cleared for ') + who + '.');
+        }).catch(function (err) {
+          fieldState(notes, notesSt, 'bad', 'Not saved: ' + err.message);
+          toast('Could not save the note for ' + who + '. ' + err.message, true);
+        });
       });
-      td.appendChild(notes); tr.appendChild(td);
+      td.appendChild(notes); td.appendChild(notesSt); tr.appendChild(td);
       td = el('td'); var del = el('button', { type: 'button', class: 'x', title: 'Delete this request' }, 'Delete');
       del.addEventListener('click', function () {
-        if (!confirm('Delete request ' + r.id + ' (' + x.cov.map(function (c) { return c.ticker; }).join(', ') + ')? This cannot be undone.')) return;
-        api('/ukis/api/delete', { id: r.id }).then(function () { rows = rows.filter(function (y) { return y !== x; }); tiles(); render(); })
-          .catch(function () { alert('Could not delete.'); });
+        if (!confirm('Delete request ' + who + '? This cannot be undone.')) return;
+        api('/ukis/api/delete', { id: r.id }).then(function () {
+          rows = rows.filter(function (y) { return y !== x; }); tiles(); render();
+          toast('Deleted request ' + who + '.');
+        }).catch(function (err) { toast('Could not delete request ' + who + '. ' + err.message, true); });
       });
       td.appendChild(del); tr.appendChild(td);
       tb.appendChild(tr);
