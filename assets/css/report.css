@@ -1,0 +1,119 @@
+/* Shared screen layer for every report page, linked by scripts/build_site.py after the report's own
+   <style> so it wins ties. Reports are authored as fixed 1440px print-first documents; this gives them
+   the site header (scripts/templates/report_masthead.html), hides the report's own brand bar that
+   duplicated it, and makes the layout fluid down to phone width. Print stays with the report's CSS. */
+
+/* ── site header ── */
+#report-masthead{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.94);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--hair)}
+/* A report with its own sticky section bar keeps that one; the header scrolls away. */
+body:has(.toc) #report-masthead{position:relative}
+.vf-rm{display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap;max-width:1440px;margin:0 auto;
+  padding:14px clamp(16px,6vw,96px)}
+.vf-rm-logo{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-family:var(--sans);
+  font-weight:600;font-size:15px;letter-spacing:-.01em;white-space:nowrap}
+.vf-rm-logo b{font-weight:700}
+.vf-rm-nav{display:flex;align-items:center;flex-wrap:wrap;gap:6px clamp(14px,1.8vw,26px);margin-left:auto}
+.vf-rm-nav a{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);
+  text-decoration:none;white-space:nowrap;padding:6px 0}
+.vf-rm-nav a:hover{text-decoration:underline}
+.vf-rm-act{display:flex;align-items:center;gap:10px}
+.vf-rm-btn{display:inline-flex;align-items:center;min-height:36px;padding:8px 14px;border-radius:3px;cursor:pointer;
+  font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-decoration:none;white-space:nowrap}
+.vf-rm-btn[hidden]{display:none}
+.vf-rm-share{color:var(--accent);background:#fff;border:1px solid #DCCEF4}
+.vf-rm-share:hover{border-color:var(--accent-l)}
+.vf-rm-req{color:#fff;background:#4C1D95;border:1px solid #4C1D95}
+.vf-rm-req:hover{background:#3B1574}
+.vf-rm-note{max-width:1440px;margin:0 auto;padding:0 clamp(16px,6vw,96px) 12px;font-family:var(--mono);font-size:12px;
+  line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.vf-rm-note[hidden]{display:none}
+.vf-rm-note a{color:var(--accent)}
+
+@media print{#report-masthead{display:none}}
+
+@media screen{
+  /* The report's own logo bar repeated the site header right above it. */
+  .masthead:not(.listen){display:none}
+  .page{width:auto;max-width:1440px;overflow-x:clip}
+  .vf-tscroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:1248px}
+  /* Grid columns may shrink below a wide table's width, so the table's own wrapper scrolls instead. */
+  .tbl-2col>*,.charts-2>*,.findings>*,.cases>*,.mini>*,.glance>*,[style*="grid-template-columns:1fr"]>*{min-width:0}
+}
+
+/* ── laptops and tablets ── */
+@media screen and (max-width:1100px){
+  .pad{padding-left:48px;padding-right:48px}
+  .titleblock{padding:72px 48px 60px}
+  .toc,.masthead.listen{padding-left:48px;padding-right:48px}
+  .strip{grid-template-columns:repeat(3,1fr)}
+  .figures{grid-template-columns:repeat(4,1fr)}
+  .glance{grid-template-columns:1fr 1fr}
+  .score{grid-template-columns:190px 56px 1fr 220px}
+  .mini,.contents{grid-template-columns:repeat(2,1fr)}
+}
+@media screen and (max-width:900px){
+  .cases{grid-template-columns:1fr}
+  .vf-rm-nav{order:3;flex-basis:100%;margin-left:0}
+  .vf-rm-act{margin-left:auto}
+}
+
+/* ── phones ── */
+@media screen and (max-width:700px){
+  body{font-size:15px}
+  #report-masthead{position:relative}
+  .vf-rm{gap:10px 12px;padding-top:12px;padding-bottom:10px}
+  /* One swipeable line of links instead of three wrapped rows. */
+  .vf-rm-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:20px}
+  .vf-rm-nav::-webkit-scrollbar{display:none}
+  .vf-rm-btn{min-height:34px;padding:7px 10px;font-size:10px}
+
+  .pad{padding-left:18px;padding-right:18px}
+  .masthead.listen{flex-wrap:wrap;gap:8px 14px;padding:12px 18px}
+  .listen audio{flex:1 1 100%;max-width:none;width:100%;height:40px}
+  .listen-note{display:none}
+  .toc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:8px 18px;background:#fff}
+  .toc::-webkit-scrollbar{display:none}
+
+  .titleblock{padding:36px 18px 32px;gap:18px}
+  h1{font-size:29px;line-height:1.22}
+  .standfirst,p.body,p.takeaway{font-size:15px;line-height:1.75}
+  p.takeaway{text-align:left;margin-top:24px}
+  .byline{flex-wrap:wrap;gap:10px 16px}
+  .byline>div[style*="margin-left:auto"]{margin-left:0!important}
+  .badge{white-space:normal}
+
+  .strip,.figures{grid-template-columns:repeat(2,1fr)}
+  .strip .cell,.figures .cell,.glance .cell{padding:14px}
+  .strip .v{font-size:17px}
+  .glance,.findings,.tbl-2col,.charts-2,.mini,.contents{grid-template-columns:1fr}
+  .findings,.tbl-2col,.charts-2{gap:24px}
+
+  section{padding-top:48px}
+  .sec-head{flex-wrap:wrap;gap:8px 12px}
+  .sec-title{font-size:20px}
+  .sec-head .tail{display:none}
+  h3.sub{font-size:17px;margin-top:32px}
+
+  .stat-lede{grid-template-columns:1fr;gap:16px;padding-bottom:28px}
+  .stat-num .n{font-size:56px}
+  .stat-copy .lead{font-size:20px}
+
+  .case{padding:22px 18px 24px}
+  .score{grid-template-columns:1fr auto;gap:6px 12px}
+  .score .track,.score .ev{grid-column:1/-1}
+  .decomp div{padding:0 6px;overflow:hidden;text-overflow:ellipsis}
+
+  .pull{margin:28px auto}
+  .pull .q,.statement .t{font-size:21px}
+  .statement{padding:28px 20px}
+  .verdict{padding:32px 20px;margin-top:48px}
+  .verdict .h{flex-wrap:wrap}
+
+  td{font-size:14px;padding:11px 12px 11px 0}
+  th.num+th:not(.num),td.num+td:not(.num){padding-left:14px}
+  .glossary{grid-template-columns:1fr}
+  .glossary dd{border-top:0;padding-top:0}
+  .colophon{margin-top:64px}
+  .colophon .sources{overflow-wrap:anywhere}
+}

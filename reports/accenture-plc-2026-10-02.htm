@@ -206,21 +206,29 @@ td .comment{color:var(--muted);font-size:14px}
   *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
 }
 </style>
+<link rel="stylesheet" href="/assets/css/report.css?v=e71c2137">
 </head><body>
-<div id="report-masthead" style="position:sticky;top:0;z-index:20;background:rgba(255,255,255,0.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--hair)">
-<div style="display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding:18px clamp(24px,6vw,96px);max-width:1440px;margin:0 auto">
-<a href="/" style="display:flex;align-items:center;gap:12px;color:var(--ink);text-decoration:none"><svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="var(--accent)" stroke-width="2"><path d="M16 3 L29 14 M16 3 L3 14 M16 3 v26"></path></svg><span style="font-weight:600;font-size:15px;letter-spacing:-0.01em;white-space:nowrap"><b>V</b>olatility <b>F</b>arm</span></a>
-<div style="display:flex;align-items:center;gap:clamp(16px,2.5vw,32px);flex-wrap:wrap">
-<a href="/#reports" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);text-decoration:none">Reports</a>
-<a href="/#calendar" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);text-decoration:none">Calendar</a>
-<a href="/#regimes" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);text-decoration:none">Regimes</a>
-<a href="/#performance" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);text-decoration:none">Performance</a>
-<a href="/#method" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);text-decoration:none">Method</a>
-<a href="/#about" style="font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:var(--accent);text-decoration:none">About</a>
+<div id="report-masthead">
+<div class="vf-rm">
+<a class="vf-rm-logo" href="/"><svg viewBox="0 0 32 32" width="18" height="18" fill="none" stroke="#6D28D9" stroke-width="2" aria-hidden="true"><path d="M16 3 L29 14 M16 3 L3 14 M16 3 v26"/></svg><span><b>V</b>olatility <b>F</b>arm</span></a>
+<nav class="vf-rm-nav" aria-label="Site">
+<a href="/#reports">Reports</a>
+<a href="/#calendar">Calendar</a>
+<a href="/#regimes">Regimes</a>
+<a href="/#drivers">Drivers</a>
+<a href="/#drift">Drift</a>
+<a href="/#delta">Delta</a>
+<a href="/#performance">Performance</a>
+<a href="/#method">Method</a>
+<a href="/#about">About</a>
+</nav>
+<div class="vf-rm-act">
+<button type="button" id="vf-rm-share" class="vf-rm-btn vf-rm-share" hidden>Share</button>
+<a class="vf-rm-btn vf-rm-req" href="/#request">Request report</a>
 </div>
 </div>
+<div id="vf-rm-note" class="vf-rm-note" role="status" hidden></div>
 </div>
-
 <div class="page">
 
 <div class="titleblock">
@@ -1088,4 +1096,5 @@ if (window.self !== window.top) {
   if (m) m.style.display = 'none';
 }
 </script>
+<script src="/assets/js/report.js?v=a69f61e3" defer></script>
 </body></html>

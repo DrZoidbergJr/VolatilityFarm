@@ -8,9 +8,17 @@
   var shareBtn = document.getElementById('reading-share');
   var shareNote = document.getElementById('reading-share-note');
   var current = { href: '', title: '' };
+  // Phones read a report as its own page: a frame under the site header leaves too little room.
+  var phone = window.matchMedia ? window.matchMedia('(max-width: 700px)') : null;
 
   function openReport(href, title) {
     if (!href || href === '#') return;
+    if (phone && phone.matches) {
+      // A #reports/... deep link is replaced, so Back doesn't land on the redirect again.
+      if (window.location.hash === '#' + href) window.location.replace(href);
+      else window.location.href = href;
+      return;
+    }
     current = { href: href, title: title };
     if (window.vfShare) vfShare.resetNote(shareNote);
     iframe.src = href;

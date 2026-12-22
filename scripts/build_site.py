@@ -441,6 +441,33 @@ def report_jsonld(r, base, content):
     return f'<script type="application/ld+json">{json_str}</script>'
 
 
+REPORT_MASTHEAD_PATH = os.path.join(TEMPLATE_DIR, "report_masthead.html")
+REPORT_ASSET_RE = re.compile(r'<link rel="stylesheet" href="/assets/css/report\.css[^"]*">\n'
+                             r'|<script src="/assets/js/report\.js[^"]*" defer></script>\n')
+
+
+def asset_version(*parts):
+    with open(os.path.join(ROOT, "assets", *parts), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:8]
+
+
+def apply_report_shell(content, masthead):
+    """The site header, shared stylesheet and script every report gets. The header block runs from
+    #report-masthead to the report's <div class="page"> and is replaced whole, so editing
+    templates/report_masthead.html updates every report on the next build."""
+    start = content.find('<div id="report-masthead"')
+    end = content.find('<div class="page">', start)
+    if start == -1 or end == -1:
+        return None
+    content = content[:start] + masthead + content[end:]
+    content = REPORT_ASSET_RE.sub("", content)
+    css = f'<link rel="stylesheet" href="/assets/css/report.css?v={asset_version("css", "report.css")}">\n'
+    js = f'<script src="/assets/js/report.js?v={asset_version("js", "report.js")}" defer></script>\n'
+    content = content.replace("</head>", css + "</head>", 1)
+    i = content.rindex("</body>")
+    return content[:i] + js + content[i:]
+
+
 def md_link(r):
     return f'<link rel="alternate" type="text/markdown" href="/reports/{r["slug"]}.md" title="This report as Markdown">'
 
@@ -469,6 +496,8 @@ def build_pager_html(prev_r, next_r):
 
 def update_report_pagers(manifest):
     reports_sorted = sorted(manifest["reports"], key=lambda r: r["date"])
+    with open(REPORT_MASTHEAD_PATH, "r", encoding="utf-8") as f:
+        masthead = f.read()
     updated = []
     for i, r in enumerate(reports_sorted):
         fn = os.path.join(REPORTS_DIR, r["slug"] + ".htm")
@@ -509,6 +538,12 @@ def update_report_pagers(manifest):
             print(f"WARN: no JSON-LD block in {fn}", file=sys.stderr)
         if md_link(r) not in new_content and RSS_LINK in new_content:
             new_content = new_content.replace(RSS_LINK, RSS_LINK + "\n" + md_link(r), 1)
+
+        shell = apply_report_shell(new_content, masthead)
+        if shell is None:
+            print(f"WARN: no #report-masthead block in {fn}", file=sys.stderr)
+        else:
+            new_content = shell
 
         if new_content != content:
             with open(fn, "w", encoding="utf-8", newline="") as f:
