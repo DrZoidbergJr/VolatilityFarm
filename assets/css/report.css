@@ -58,6 +58,26 @@ body:has(.toc) #report-masthead{position:relative}
   .tbl-2col>*,.charts-2>*,.findings>*,.cases>*,.mini>*,.glance>*,[style*="grid-template-columns:1fr"]>*{min-width:0}
 }
 
+/* Section links: the report's own .toc; report.js marks the section being read with .on. */
+.toc a.on{color:var(--accent);border-color:var(--accent);background:#F7F3FD}
+
+/* ── wide screens: section links as a sticky left sidebar instead of a bar across the top ── */
+@media screen and (min-width:1200px){
+  .page:has(>.toc){display:grid;grid-template-columns:210px minmax(0,1fr)}
+  .page:has(>.toc)>*{grid-column:2}
+  .page:has(>.toc)>.masthead.listen{grid-column:1/-1}
+  .page:has(>.toc)>.toc{grid-column:1;grid-row:1/span 2}
+  .page:has(>.masthead.listen)>.toc{grid-row:2/span 2}
+  .page:has(>.toc) .titleblock,.page:has(>.toc)>.pad{padding-left:56px}
+  .page>.toc{align-self:start;position:sticky;top:0;max-height:100vh;overflow-y:auto;scrollbar-width:thin;
+    flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:1px;padding:40px 12px 40px 24px;
+    border-bottom:0;border-right:1px solid var(--hair);background:#fff}
+  .page>.toc .lbl{margin:0 0 10px 10px}
+  .page>.toc a{border:0;border-left:2px solid transparent;border-radius:0;padding:6px 10px;white-space:normal;line-height:1.35}
+  .page>.toc a:hover{background:#FAF8FE}
+  .page>.toc a.on{border-left-color:var(--accent)}
+}
+
 /* ── laptops and tablets ── */
 @media screen and (max-width:1100px){
   .pad{padding-left:48px;padding-right:48px}

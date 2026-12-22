@@ -34,6 +34,28 @@
     });
   }
 
+  // Section links (the report's own .toc): mark the section being read.
+  var tocLinks = [].slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+  var targets = tocLinks.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
+  if (tocLinks.length) {
+    var current = null, queued = false;
+    var mark = function () {
+      queued = false;
+      var line = window.innerHeight * 0.3, on = null;
+      for (var k = 0; k < targets.length; k++) {
+        if (targets[k] && targets[k].getBoundingClientRect().top <= line) on = tocLinks[k];
+      }
+      if (on === current) return;
+      if (current) current.classList.remove('on');
+      if (on) on.classList.add('on');
+      current = on;
+    };
+    window.addEventListener('scroll', function () {
+      if (!queued) { queued = true; window.requestAnimationFrame(mark); }
+    }, { passive: true });
+    mark();
+  }
+
   // Wrap each table so a narrow screen scrolls it sideways instead of crushing its columns; tables
   // with four or more columns keep a readable minimum width.
   var tables = document.querySelectorAll('.page table');
