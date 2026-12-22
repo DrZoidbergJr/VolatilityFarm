@@ -34,8 +34,9 @@
     });
   }
 
-  // Section links (the report's own .toc): mark the section being read.
-  var tocLinks = [].slice.call(document.querySelectorAll('.toc a[href^="#"]'));
+  // Section links (the report's own .toc): mark the section being read, or "↑ Top" above the first one.
+  var topLink = document.querySelector('.toc a[href="#top"]');
+  var tocLinks = [].slice.call(document.querySelectorAll('.toc a[href^="#"]:not([href="#top"])'));
   var targets = tocLinks.map(function (a) { return document.getElementById(a.getAttribute('href').slice(1)); });
   if (tocLinks.length) {
     var current = null, queued = false;
@@ -45,6 +46,7 @@
       for (var k = 0; k < targets.length; k++) {
         if (targets[k] && targets[k].getBoundingClientRect().top <= line) on = tocLinks[k];
       }
+      on = on || topLink;
       if (on === current) return;
       if (current) current.classList.remove('on');
       if (on) on.classList.add('on');

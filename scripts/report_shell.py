@@ -123,9 +123,16 @@ def split(html):
     return {"title": title, "head": head_items, "content": content, "scripts": scripts}
 
 
+TOP_LINK = '<a href="#top" class="top">↑ Top</a>'
+
+
 def tidy_content(content):
-    """Markup fixes every report gets: real <h2> section headings and a colophon logo that links home."""
+    """Markup fixes every report gets: real <h2> section headings, a colophon logo that links home, and a
+    "↑ Top" first link in the section links (00 Summary doesn't reach the audio bar and title above it;
+    #top with no such id scrolls to the start of the document)."""
     content = re.sub(r'<span class="sec-title">(.*?)</span>', r'<h2 class="sec-title">\1</h2>', content)
+    if '<nav class="toc">' in content and 'href="#top"' not in content:
+        content = re.sub(r'(<nav class="toc">(?:<span class="lbl">.*?</span>)?)', r'\1' + TOP_LINK, content, count=1)
     content = content.replace(
         '<div class="lockup" style="justify-content:center"><span><b>V</b>olatility <b>F</b>arm</span></div>',
         '<a href="/" class="lockup" style="justify-content:center;text-decoration:none;color:inherit">'
