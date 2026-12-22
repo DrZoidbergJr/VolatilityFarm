@@ -125,12 +125,67 @@ def split(html):
 
 TOP_LINK = '<a href="#top" class="top">↑ Top</a>'
 
+# Short section-link labels, matched on the section title (older reports number their sections differently,
+# e.g. 13 is the narrative rather than house analytics). First match wins; else the title up to "—"/"·".
+TOC_LABELS = [("executive summary", "Summary"), ("thesis", "Thesis"), ("composite", "Composite"), ("risk", "Risks"),
+              ("earnings", "Earnings"), ("insider", "Insiders"), ("narrative", "Narrative"), ("catalyst", "Catalysts"),
+              ("peer frame", "Peers"), ("price target", "Targets"), ("analyst", "Analysts"),
+              ("fundamental", "Fundamentals"), ("regime analysis", "Regime"), ("driver", "Drivers"),
+              ("performance by market regime", "Market regimes"), ("volatility farm", "VF analytics"),
+              ("snapshot", "Snapshot")]
+SEC_HEAD_RE = re.compile(r'<section>(\s*<div class="sec-head"><span class="sec-num">([0-9.]+)</span>\s*'
+                         r'<h2 class="sec-title">(.*?)</h2>)', re.S)
+
+
+def section_id(num):
+    """Section number -> id, as the analysis template numbers them: "03" -> s03, "8.5" -> s085."""
+    if "." in num:
+        whole, part = num.split(".", 1)
+        return f"s{int(whole):02d}{part}"
+    return f"s{num}"
+
+
+def toc_label(title):
+    plain = re.sub(r"<[^>]+>", "", title).replace("&amp;", "&")
+    low = plain.lower()
+    for key, label in TOC_LABELS:
+        if key in low:
+            return label
+    return re.split(r"\s+[—·]\s+", plain)[0]
+
+
+def add_section_links(content):
+    """Reports written before the section links existed get them from their own section headings: an id per
+    section, an id on the verdict, and <nav class="toc"> (↑ Top, each section, Verdict) above the title block."""
+    if '<nav class="toc">' in content or '<div class="titleblock">' not in content:
+        return content
+    sections = []
+
+    def with_id(m):
+        sid = section_id(m.group(2))
+        sections.append((sid, m.group(2), toc_label(m.group(3))))
+        return f'<section id="{sid}">{m.group(1)}'
+    content = SEC_HEAD_RE.sub(with_id, content)
+    if not sections:
+        return content
+    vf = ' class="vf"'                      # house analytics takes the accent, as in the template
+    links = [f'<a href="#{sid}"{vf if label == "VF analytics" else ""}>{num} {label}</a>' for sid, num, label in sections]
+    if 'id="verdict"' not in content and content.count('<div class="verdict">') == 1:
+        content = content.replace('<div class="verdict">', '<div class="verdict" id="verdict">')
+    if 'id="verdict"' in content:
+        links.append('<a href="#verdict">Verdict</a>')
+    eyebrow = re.search(r'<div class="titleblock">\s*<div class="eyebrow">([^<·]+)', content)
+    lbl = f'<span class="lbl">{eyebrow.group(1).strip()}</span>' if eyebrow else ""
+    nav = f'<nav class="toc">{lbl}{TOP_LINK}{"".join(links)}</nav>\n'
+    return content.replace('<div class="titleblock">', nav + '<div class="titleblock">', 1)
+
 
 def tidy_content(content):
     """Markup fixes every report gets: real <h2> section headings, a colophon logo that links home, and a
     "↑ Top" first link in the section links (00 Summary doesn't reach the audio bar and title above it;
     #top with no such id scrolls to the start of the document)."""
     content = re.sub(r'<span class="sec-title">(.*?)</span>', r'<h2 class="sec-title">\1</h2>', content)
+    content = add_section_links(content)
     if '<nav class="toc">' in content and 'href="#top"' not in content:
         content = re.sub(r'(<nav class="toc">(?:<span class="lbl">.*?</span>)?)', r'\1' + TOP_LINK, content, count=1)
     content = content.replace(

@@ -58,8 +58,19 @@ body:has(.toc) #report-masthead{position:relative}
   .tbl-2col>*,.charts-2>*,.findings>*,.cases>*,.mini>*,.glance>*,[style*="grid-template-columns:1fr"]>*{min-width:0}
 }
 
-/* Section links: the report's own .toc; report.js marks the section being read with .on. */
+/* Section links (.toc): newer reports style them in their own CSS; reports written before them get the links
+   from the build (scripts/report_shell.py) and these same styles from here. report.js marks the section being
+   read with .on. */
+.toc{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.97);border-bottom:1px solid var(--hair);
+  padding:10px 96px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.toc .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-right:6px}
+.toc a{font-family:var(--mono);font-size:11px;color:var(--muted-ink);text-decoration:none;padding:3px 7px;
+  border:1px solid var(--hair);border-radius:2px;white-space:nowrap}
+.toc a:hover{color:var(--accent);border-color:var(--accent-l)}
+.toc a.vf{color:var(--accent);border-color:var(--accent-l)}
 .toc a.on{color:var(--accent);border-color:var(--accent);background:#F7F3FD}
+section[id],.verdict[id]{scroll-margin-top:60px}
+@media print{.toc{display:none}}
 
 /* ── wide screens: section links as a sticky left sidebar instead of a bar across the top ── */
 @media screen and (min-width:1200px){
